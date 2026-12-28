@@ -14,8 +14,8 @@ static const char* expected_hash3 = "248d6a61d20638b8e5c026930c3e6039a33ce45964f
 
 int test_sha256_basic() {
     SHA256_CTX ctx;
-    uint8_t hash[SHA256_BLOCK_SIZE];
-    char hex_hash[SHA256_BLOCK_SIZE * 2 + 1];
+    uint8_t hash[SHA256_DIGEST_SIZE];
+    char hex_hash[SHA256_DIGEST_SIZE * 2 + 1];
 
     // Test 1: "abc"
     sha256_init(&ctx);
@@ -23,7 +23,7 @@ int test_sha256_basic() {
     sha256_final(&ctx, hash);
 
     // Convert to hex string
-    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++) {
+    for (size_t i = 0; i < SHA256_DIGEST_SIZE; i++) {
         sprintf(hex_hash + i * 2, "%02x", hash[i]);
     }
     hex_hash[sizeof(hex_hash) - 1] = '\0';
@@ -39,7 +39,7 @@ int test_sha256_basic() {
     sha256_final(&ctx, hash);
 
     // Convert to hex string
-    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++) {
+    for (size_t i = 0; i < SHA256_DIGEST_SIZE; i++) {
         sprintf(hex_hash + i * 2, "%02x", hash[i]);
     }
     hex_hash[sizeof(hex_hash) - 1] = '\0';
@@ -55,7 +55,7 @@ int test_sha256_basic() {
     sha256_final(&ctx, hash);
 
     // Convert to hex string
-    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++) {
+    for (size_t i = 0; i < SHA256_DIGEST_SIZE; i++) {
         sprintf(hex_hash + i * 2, "%02x", hash[i]);
     }
     hex_hash[sizeof(hex_hash) - 1] = '\0';

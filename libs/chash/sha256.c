@@ -1,3 +1,5 @@
+// Based on the SHA-256 of Brad Conte, which is in the public domain: https://github.com/B-Con/crypto-algorithms
+
 #include "sha256.h"
 #include <string.h>
 
