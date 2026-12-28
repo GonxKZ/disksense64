@@ -7,18 +7,20 @@
 #include <QWidget>
 #include <memory>
 #include "core/ops/cleanup.h"
+#include "modules/frontend/widgets/treemap_widget.h"
+#include "modules/frontend/widgets/results_display.h"
+#include "modules/frontend/widgets/visualization_widget.h"
+#include "modules/frontend/widgets/sunburst_widget.h"
+#include "modules/frontend/services/service_registry.h"
 
 class Scanner;
 class LSMIndex;
-class TreemapWidget;
-class ResultsDisplay;
 class DashboardTab;
 class SettingsDialog;
 class QLineEdit;
 class QCheckBox;
 class QSpinBox;
 class QRadioButton;
-class ChartWidget;
 struct SecureDeleteOptions;
 class QTableWidget;
 class QDockWidget;
@@ -29,6 +31,11 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+
+    QString currentScanPath() const;
+    bool isScanActive() const;
+    int scanProgressValue() const;
+    QString statusMessage() const;
 
 public slots:
     void onDashboardScanRequested(const QString& path);
@@ -47,14 +54,24 @@ private slots:
     void onDashboardSettingsRequested();
     void onDashboardExportRequested();
     void onSettingsRequested();
+    void onSchedulerTimeout();
 
 private:
+    class ScanStatusAdapter;
+    class ReportLauncherAdapter;
+    class AutomationControllerAdapter;
+
     void setupUI();
     void setupDashboardTab();
     void setupDeduplicationTab();
     void setupVisualizationTab();
     void setupResidueTab();
     void setupSimilarityTab();
+    void registerFrontendServices();
+    void resetFrontendServices();
+    void setStatusMessage(const QString& message, int timeout = 0);
+    void executeAutomationTask(const QString& taskId);
+    void notifyFrontendEvent(const QString& message);
     
     QTabWidget* m_tabWidget;
     
@@ -73,7 +90,7 @@ private:
     ChartWidget* m_chartWidget;
     class QComboBox* m_chartTypeCombo;
     QLineEdit* m_vizFilterEdit;
-    class SunburstWidget* m_sunburstWidget;
+    SunburstWidget* m_sunburstWidget;
     class QCheckBox* m_showSunburstCheck;
     
     // Residue detection tab widgets
@@ -124,7 +141,7 @@ private:
     // Automation tab
     QWidget* m_automationTab;
     QTableWidget* m_tasksTable;
-    QTimer* m_schedulerTimer;
+    QTimer* m_schedulerTimer = nullptr;
 
     // Remote tab
     QWidget* m_remoteTab;
@@ -151,9 +168,16 @@ private:
     
     // Status tracking
     bool m_isScanning;
+    QString m_activeScanPath;
+    int m_scanProgress;
+    QString m_statusMessage;
+
+    std::unique_ptr<ScanStatusAdapter> m_scanStatusProvider;
+    std::unique_ptr<ReportLauncherAdapter> m_reportLauncherService;
+    std::unique_ptr<AutomationControllerAdapter> m_automationControllerService;
 
     // Menu
-    class QMenu* m_toolsMenu;
+    class QMenu* m_toolsMenu = nullptr;
 
     // Cached data
     CleanupReport m_lastCleanupReport;
