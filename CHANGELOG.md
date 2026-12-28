@@ -19,7 +19,7 @@ describes more than the programs do. The guides in `docs/guia/` say what each fu
 - `--version` in the console.
 - Tests that check the scan, the export, the cleanup and the window as a person uses them. Each one runs in an empty
   home of its own.
-- One CI workflow, in place of six that could not pass.
+- A CI workflow, in place of six that could not pass. It also runs the commands of the README in an empty Ubuntu.
 - A guide for each function, in `docs/guia/`.
 
 ### Changed

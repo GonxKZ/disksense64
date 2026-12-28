@@ -41,6 +41,8 @@ uvx --from clang-format==21.1.8 git-clang-format --extensions c,cpp,h origin/mas
 
 `run-clang-tidy-21` está en el paquete `clang-tidy-21`. `git-clang-format` solo toca las líneas que han cambiado desde `origin/master`.
 
+El CI ejecuta también las órdenes del README en un Ubuntu vacío. Si ahí falta un paquete, falla.
+
 ## Añadir código
 
 - Una carpeta con su `CMakeLists.txt` dentro de `core/`, `third_party/`, `benchmarks/`, `tests/unit/`, `tests/cli/`, `tests/gui/` o `tests/repo/` entra sola en la compilación.
