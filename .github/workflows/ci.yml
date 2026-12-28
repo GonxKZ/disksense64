@@ -12,8 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# GitHub lends few machines at a time, so each job does everything that needs the same packages. It takes about five
-# minutes. The limit is longer because one day the packages alone took six to download
+# GitHub lends few machines at a time, so each job does everything that needs the same packages
 jobs:
   build:
     name: ${{ matrix.compiler }}
@@ -24,7 +23,7 @@ jobs:
           - { compiler: GCC, cc: gcc-15, cxx: g++-15 }
           - { compiler: Clang, cc: clang-21, cxx: clang++-21 }
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
@@ -33,9 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the packages
-        run: |
-          sudo apt-get update
-          xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes --no-install-recommends
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
       # Only with GCC, because the window has to work with this library and without it
       - name: Install libyara
         if: matrix.compiler == 'GCC'
@@ -85,15 +82,13 @@ jobs:
   sanitizers:
     name: Sanitizers
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install the packages
-        run: |
-          sudo apt-get update
-          xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes --no-install-recommends
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
       - name: Threads, in the console
         run: |
           cmake --preset tsan
@@ -109,15 +104,13 @@ jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install the packages
-        run: |
-          sudo apt-get update
-          xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes --no-install-recommends gcovr
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh gcovr
       - run: cmake --preset coverage
       - run: cmake --build --preset coverage
       - run: ctest --preset coverage --parallel 4
@@ -136,15 +129,13 @@ jobs:
   windows:
     name: Windows, with MinGW
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install MinGW
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends g++-mingw-w64-x86-64
+        run: .github/scripts/install-packages.sh g++-mingw-w64-x86-64
       - run: cmake --preset windows -DENABLE_WERROR=ON
       - run: cmake --build --preset windows
       - name: The console is a console program
@@ -153,7 +144,7 @@ jobs:
   readme:
     name: README
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,7 +167,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       CC: clang-21
       CXX: clang++-21
@@ -196,9 +187,7 @@ jobs:
         run: git diff -z --name-only --diff-filter=d HEAD^ HEAD -- '*.sh' | xargs --null --no-run-if-empty shellcheck
       - name: Install the packages
         if: ${{ !cancelled() }}
-        run: |
-          sudo apt-get update
-          xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes --no-install-recommends
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
       # clang-tidy reads the code, so there is no need to build more than the files that Qt generates
       - name: Run clang-tidy
         if: ${{ !cancelled() }}

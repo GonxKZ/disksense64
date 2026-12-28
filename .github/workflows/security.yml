@@ -47,7 +47,7 @@ jobs:
   codeql:
     name: CodeQL
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
       security-events: write # to publish what it finds
@@ -59,9 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the packages
-        run: |
-          sudo apt-get update
-          xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes --no-install-recommends libyara-dev
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh libyara-dev
       - run: cmake --preset gui
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
