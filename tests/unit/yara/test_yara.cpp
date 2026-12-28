@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <cerrno>
 
 // Create test files with suspicious content
 static int create_test_files(const char* test_dir) {
@@ -382,7 +383,7 @@ int test_rule_information() {
         yara_rule_info_t* rule = &rules[i];
         printf("  Rule %lu:\n", (unsigned long)i);
         printf("    Name: %s\n", rule->name ? rule->name : "unknown");
-        printf("    Namespace: %s\n", rule->namespace ? rule->namespace : "unknown");
+        printf("    Namespace: %s\n", rule->rule_namespace ? rule->rule_namespace : "unknown");
         printf("    Description: %s\n", rule->description ? rule->description : "unknown");
         printf("    Author: %s\n", rule->author ? rule->author : "unknown");
         printf("    Version: %s\n", rule->version ? rule->version : "unknown");

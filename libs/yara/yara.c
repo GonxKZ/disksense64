@@ -126,7 +126,7 @@ void yara_rule_info_init(yara_rule_info_t* info) {
 void yara_rule_info_free(yara_rule_info_t* info) {
     if (info) {
         free(info->name);
-        free(info->namespace);
+        free(info->rule_namespace);
         free(info->description);
         free(info->author);
         free(info->version);
@@ -383,7 +383,7 @@ int yara_get_rule_info(yara_rule_info_t** rules, size_t* count) {
     // Rule 1
     yara_rule_info_init(&(*rules)[0]);
     (*rules)[0].name = strdup("VirusSignature");
-    (*rules)[0].namespace = strdup("malware");
+    (*rules)[0].rule_namespace = strdup("malware");
     (*rules)[0].description = strdup("Detects common virus signatures");
     (*rules)[0].author = strdup("Security Team");
     (*rules)[0].version = strdup("1.0");
@@ -392,7 +392,7 @@ int yara_get_rule_info(yara_rule_info_t** rules, size_t* count) {
     // Rule 2
     yara_rule_info_init(&(*rules)[1]);
     (*rules)[1].name = strdup("MalwareSignature");
-    (*rules)[1].namespace = strdup("malware");
+    (*rules)[1].rule_namespace = strdup("malware");
     (*rules)[1].description = strdup("Detects common malware signatures");
     (*rules)[1].author = strdup("Security Team");
     (*rules)[1].version = strdup("1.0");
@@ -401,7 +401,7 @@ int yara_get_rule_info(yara_rule_info_t** rules, size_t* count) {
     // Rule 3
     yara_rule_info_init(&(*rules)[2]);
     (*rules)[2].name = strdup("TrojanSignature");
-    (*rules)[2].namespace = strdup("malware");
+    (*rules)[2].rule_namespace = strdup("malware");
     (*rules)[2].description = strdup("Detects common trojan signatures");
     (*rules)[2].author = strdup("Security Team");
     (*rules)[2].version = strdup("1.0");
