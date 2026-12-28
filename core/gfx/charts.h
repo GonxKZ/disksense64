@@ -231,11 +231,6 @@ public:
     ~ChartFactory() override;
 
     static std::unique_ptr<Chart> createChart(ChartType type, QObject* parent = nullptr);
-
-    // Helper functions for common chart data
-    static ChartData createFileTypeDistributionData(const QString& directoryPath);
-    static ChartData createFileSizeDistributionData(const QString& directoryPath);
-    static ChartData createFileAgeDistributionData(const QString& directoryPath);
 };
 
 #endif // CORE_GFX_CHARTS_H
