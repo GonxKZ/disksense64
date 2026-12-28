@@ -19,3 +19,15 @@ TEST_CASE("scanning ends however big the files are") {
     CHECK(result.output == doctest::Contains("Processed 3 files"));
     CHECK(result.errors == "");
 }
+
+TEST_CASE("without a home it does not write in the folder that it scans") {
+    test_support::TemporaryFolder folder;
+    test_support::writeFile(folder.path() / "notes.txt", "mine");
+    const auto before = test_support::readTree(folder.path());
+    test_support::unsetVariable("HOME");
+
+    const auto result = runCli({"scan", folder.path().string()});
+
+    CHECK(result.exitCode == 0);
+    CHECK(test_support::readTree(folder.path()) == before);
+}

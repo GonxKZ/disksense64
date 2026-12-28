@@ -8,15 +8,20 @@
 #include <QTest>
 #include <QTimer>
 
-#include "ui/mainwindow.h"
-
 namespace test_support {
 
-void scanFolder(MainWindow& window, const std::filesystem::path& folder) {
-    window.onDashboardScanRequested(QString::fromStdString(folder.string()));
-    REQUIRE(window.isScanActive());
-    REQUIRE(QTest::qWaitFor([&] { return !window.isScanActive(); }, 30000));
+template <typename T> static T* withText(MainWindow& window, const QString& text) {
+    for (T* candidate : window.findChildren<T*>()) {
+        if (candidate->text() == text)
+            return candidate;
+    }
+    FAIL("nothing in the window says: " << text.toStdString());
+    return nullptr;
 }
+
+QAction* menuEntry(MainWindow& window, const QString& text) { return withText<QAction>(window, text); }
+
+QPushButton* button(MainWindow& window, const QString& text) { return withText<QPushButton>(window, text); }
 
 void answerFileDialog(const std::filesystem::path& path) {
     auto* timer = new QTimer(qApp);
@@ -29,6 +34,16 @@ void answerFileDialog(const std::filesystem::path& path) {
         QMetaObject::invokeMethod(dialog, "accept");
     });
     timer->start(20);
+}
+
+void scanFolder(MainWindow& window, const std::filesystem::path& folder) {
+    window.onDashboardScanRequested(QString::fromStdString(folder.string()));
+    waitForScan(window);
+}
+
+void waitForScan(MainWindow& window) {
+    REQUIRE(window.isScanActive());
+    REQUIRE(QTest::qWaitFor([&] { return !window.isScanActive(); }, 30000));
 }
 
 } // namespace test_support

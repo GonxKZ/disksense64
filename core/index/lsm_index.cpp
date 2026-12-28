@@ -1,6 +1,6 @@
 #include "lsm_index.h"
 
-LSMIndex::LSMIndex(const std::string& /*indexPath*/) {}
+LSMIndex::LSMIndex(const std::string& /*folder*/) {}
 
 void LSMIndex::put(const FileEntry& entry) {
     std::lock_guard<std::mutex> lock(m_mutex);

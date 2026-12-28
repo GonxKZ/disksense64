@@ -1,4 +1,4 @@
-add_library(platform_util STATIC trash.cpp)
+add_library(platform_util STATIC paths.cpp trash.cpp)
 
 if(WIN32)
     foreach(library IN ITEMS ole32 propsys shell32)

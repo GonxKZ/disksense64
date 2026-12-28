@@ -12,11 +12,11 @@
 // The files that the scans of this run have found, one entry per path. They are in memory: when the program ends,
 // they are lost. Any method can be called from any thread.
 //
-// The path and flush() do nothing yet. They are here so that the programs already say where and when to save the
+// The folder and flush() do nothing yet. They are here so that the programs already say where and when to save the
 // index, and do not have to change when it is saved.
 class LSMIndex {
 public:
-    explicit LSMIndex(const std::string& indexPath);
+    explicit LSMIndex(const std::string& folder);
 
     // Adds the file, or replaces the entry that has the same path
     void put(const FileEntry& entry);

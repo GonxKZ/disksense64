@@ -52,6 +52,7 @@
 #include "core/ops/dedupe.h"
 #include "core/cleanup/secure_delete.h"
 #include "integrations/yara_bridge.h"
+#include "platform/util/paths.h"
 #include <QProcess>
 #include "ui/tourwizard.h"
 #include "ui/trashrestoredialog.h"
@@ -152,6 +153,13 @@ private:
     mutable QSet<QString> m_scheduled;
 };
 
+// Where the program keeps this file, next to those of the console. It is empty, so it cannot be opened, when there
+// is no home to keep it in.
+static QString dataFile(const std::string& name) {
+    const std::filesystem::path folder = platform::data_folder();
+    return folder.empty() ? QString() : QString::fromUtf8((folder / name).u8string().c_str());
+}
+
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
     , m_tabWidget(nullptr)
@@ -179,7 +187,7 @@ MainWindow::MainWindow(QWidget* parent)
     , m_trendsChart(nullptr)
     , m_settingsDialog(nullptr)
     , m_scanner(std::make_unique<Scanner>())
-    , m_index(std::make_unique<LSMIndex>("disksense_index"))
+    , m_index(std::make_unique<LSMIndex>(platform::data_folder().string()))
     , m_isScanning(false)
     , m_scanProgress(0)
     , m_statusMessage(QStringLiteral("Ready")) {
@@ -302,8 +310,7 @@ void MainWindow::setupUI() {
         l->addLayout(hl); l->addWidget(m_trendsChart, 1);
         connect(m_trendsRefresh, &QPushButton::clicked, [this](){
             // Load snapshots and render line chart
-            QString path = QDir::homePath()+"/.disksense/snapshots.json";
-            QFile f(path);
+            QFile f(dataFile("snapshots.json"));
             ChartData cd; if (f.open(QIODevice::ReadOnly)) {
                 QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
                 if (doc.isArray()) {
@@ -1180,18 +1187,32 @@ void MainWindow::onScanDirectory() {
                     }, Qt::QueuedConnection);
                 }
                 // Append snapshot for trends
-                uint64_t total=0; for (const auto& fe: allFiles) total += fe.sizeLogical; 
-                QMetaObject::invokeMethod(this, [total]() {
-                    QDir().mkpath(QDir::homePath()+"/.disksense");
-                    QFile f(QDir::homePath()+"/.disksense/snapshots.json");
-                    QJsonArray arr;
-                    if (f.open(QIODevice::ReadOnly)) { auto doc=QJsonDocument::fromJson(f.readAll()); if (doc.isArray()) arr=doc.array(); f.close(); }
-                    if (f.open(QIODevice::WriteOnly|QIODevice::Truncate)) {
-                        QJsonObject o; o["ts"]=QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm"); o["total"]=double(total);
-                        arr.append(o);
-                        f.write(QJsonDocument(arr).toJson()); f.close();
-                    }
-                }, Qt::QueuedConnection);
+                uint64_t total = 0;
+                for (const auto& fe : allFiles)
+                    total += fe.sizeLogical;
+                QMetaObject::invokeMethod(
+                    this,
+                    [total]() {
+                        const QString path = dataFile("snapshots.json");
+                        QDir().mkpath(QFileInfo(path).path());
+                        QFile f(path);
+                        QJsonArray arr;
+                        if (f.open(QIODevice::ReadOnly)) {
+                            auto doc = QJsonDocument::fromJson(f.readAll());
+                            if (doc.isArray())
+                                arr = doc.array();
+                            f.close();
+                        }
+                        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                            QJsonObject o;
+                            o["ts"] = QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm");
+                            o["total"] = double(total);
+                            arr.append(o);
+                            f.write(QJsonDocument(arr).toJson());
+                            f.close();
+                        }
+                    },
+                    Qt::QueuedConnection);
             }
         } catch (const std::exception& e) {
             QString errorMessage = QString("Error: %1").arg(e.what());
@@ -1327,7 +1348,7 @@ void MainWindow::onResidueApply() {
     opts.olderThanDays = m_residueDaysSpin ? m_residueDaysSpin->value() : 0;
     // choose quarantine by default for safety
     opts.useQuarantine = true;
-    opts.quarantineDir = (QDir::homePath() + "/.disksense_quarantine").toStdString();
+    opts.quarantineDir = dataFile("quarantine").toStdString();
     size_t affected = cleanup_apply(m_lastCleanupReport, opts);
     m_residueResults->addMessage(QString("Cleanup applied. Items moved to quarantine: %1. Quarantine: %2")
                                  .arg(affected).arg(QString::fromStdString(opts.quarantineDir)));
@@ -1502,9 +1523,9 @@ void MainWindow::onSchedulerTimeout() {
         const int minutes = intervalItem->text().toInt(&okInterval);
         const int intervalSeconds = (okInterval && minutes > 0) ? minutes * 60 : 3600;
 
-        const QString exportRoot = QDir::homePath() + "/.disksense64/scheduled_exports";
-        QDir().mkpath(exportRoot);
-        const QString exportPath = exportRoot + "/export_" + QString::number(now.toSecsSinceEpoch()) + ".json";
+        const QString exportPath =
+            dataFile("scheduled_exports/export_" + std::to_string(now.toSecsSinceEpoch()) + ".json");
+        QDir().mkpath(QFileInfo(exportPath).path());
 
         QFile exportFile(exportPath);
         if (exportFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {

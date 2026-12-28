@@ -3,15 +3,23 @@
 
 #include <filesystem>
 
-class MainWindow;
+#include <QAction>
+#include <QPushButton>
+
+#include "ui/mainwindow.h"
 
 namespace test_support {
 
-// Scans the folder as the welcome dialog does, and waits until it ends.
-void scanFolder(MainWindow& window, const std::filesystem::path& folder);
+// The menu entry or the button with exactly this text. The test stops if there is none.
+QAction* menuEntry(MainWindow& window, const QString& text);
+QPushButton* button(MainWindow& window, const QString& text);
 
 // Types this path in the next file dialog that opens, and accepts it.
 void answerFileDialog(const std::filesystem::path& path);
+
+// Starts the scan as the welcome dialog does, and waits for it.
+void scanFolder(MainWindow& window, const std::filesystem::path& folder);
+void waitForScan(MainWindow& window);
 
 } // namespace test_support
 

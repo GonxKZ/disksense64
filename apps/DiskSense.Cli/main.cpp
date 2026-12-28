@@ -10,6 +10,7 @@
 #include "libs/utils/utils.h"
 #include "core/cleanup/secure_delete.h"
 #include "core/cleanup/cleanup.h"
+#include "platform/util/paths.h"
 #include <fstream>
 
 void printUsage(const char* programName) {
@@ -35,30 +36,6 @@ void printUsage(const char* programName) {
     std::cout << "  " << programName << " similar /home/user/Pictures" << std::endl;
 }
 
-std::string getIndexPath(const std::string& directory) {
-    // Create .disksense64 directory in user's home or in the directory
-    std::string homeDir;
-    
-#ifdef _WIN32
-    char* homedrive = getenv("HOMEDRIVE");
-    char* homepath = getenv("HOMEPATH");
-    if (homedrive && homepath) {
-        homeDir = std::string(homedrive) + std::string(homepath);
-    } else {
-        homeDir = directory;
-    }
-#else
-    char* home = getenv("HOME");
-    if (home) {
-        homeDir = std::string(home);
-    } else {
-        homeDir = directory;
-    }
-#endif
-    
-    return FileUtils::join_paths(homeDir, ".disksense64");
-}
-
 int main(int argc, char* argv[]) {
     if (argc == 2 && std::string(argv[1]) == "--version") {
         std::cout << "DiskSense64 " DISKSENSE_VERSION << std::endl;
@@ -75,9 +52,8 @@ int main(int argc, char* argv[]) {
     
     // Convert to platform-specific path
     std::string platform_path = FileUtils::to_platform_path(path_str);
-    
-    // Get index path
-    std::string index_path = getIndexPath(platform_path);
+
+    std::string index_path = platform::data_folder().string();
 
     std::cout << "DiskSense64 - Starting analysis of: " << platform_path << std::endl;
     std::cout << std::endl;
