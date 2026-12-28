@@ -471,7 +471,7 @@ void MainWindow::setupUI() {
             QDirIterator it(d, QDir::Files, QDirIterator::Subdirectories);
             while(it.hasNext()){ it.next(); QFileInfo fi=it.fileInfo(); files.emplace_back(fi.size(), fi.absoluteFilePath()); }
             std::sort(files.begin(), files.end(), [](auto&a,auto&b){return a.first>b.first;});
-            int rows = std::min<size_t>(1000, files.size());
+            const int rows = static_cast<int>(std::min<size_t>(1000, files.size()));
             m_topNTable->setRowCount(rows);
             for(int i=0;i<rows;i++){ const auto& p=files[i]; 
                 m_topNTable->setItem(i,0,new QTableWidgetItem(QString::number(p.first)));
@@ -516,8 +516,8 @@ void MainWindow::setupUI() {
             m_tasksTable->insertRow(row);
             m_tasksTable->setItem(row, 0, new QTableWidgetItem(directory));
             m_tasksTable->setItem(row, 1, new QTableWidgetItem(QString::number(minutes)));
-            m_tasksTable->setItem(row, 2,
-                                  new QTableWidgetItem(QDateTime::currentDateTime().addSecs(minutes * 60).toString()));
+            m_tasksTable->setItem(
+                row, 2, new QTableWidgetItem(QDateTime::currentDateTime().addSecs(minutes * 60LL).toString()));
         });
 
         if (!m_schedulerTimer) {
@@ -698,7 +698,9 @@ void MainWindow::onDashboardScanRequested(const QString& path) {
                     m_index->flush();
                     if (out) QMetaObject::invokeMethod(out, "addMessage", Qt::QueuedConnection, Q_ARG(QString, QString("Scan complete. Files: %1").arg(fileCount)));
                     QMetaObject::invokeMethod(this, "onUpdateProgress", Qt::QueuedConnection, Q_ARG(int, 100));
-                } catch (...) {}
+                } catch (const std::exception& e) {
+                    qWarning("The scan stopped: %s", e.what());
+                }
                 QMetaObject::invokeMethod(
                     this,
                     [this]() {
@@ -1100,20 +1102,22 @@ void MainWindow::onScanDirectory() {
     ResultsDisplay* currentResults = nullptr;
     int currentTab = m_tabWidget->currentIndex();
     switch (currentTab) {
-        case 0: // Deduplication
-            currentResults = m_dedupResults;
-            break;
-        case 1: // Visualization
-            currentResults = m_vizResults;
-            break;
-        case 2: // Residue detection
-            currentResults = m_residueResults;
-            break;
-        case 3: // Similarity detection
-            currentResults = m_similarityResults;
-            break;
+    case 0: // Deduplication
+        currentResults = m_dedupResults;
+        break;
+    case 1: // Visualization
+        currentResults = m_vizResults;
+        break;
+    case 2: // Residue detection
+        currentResults = m_residueResults;
+        break;
+    case 3: // Similarity detection
+        currentResults = m_similarityResults;
+        break;
+    default: // The other tabs do not show the scan
+        break;
     }
-    
+
     if (currentResults) {
         currentResults->clear();
         currentResults->addMessage(QString("Starting scan of directory: %1").arg(dirPath));
@@ -1449,7 +1453,8 @@ void MainWindow::onGenerateVisualization() {
         }
         int idx = 0;
         for (auto it = totals.constBegin(); it != totals.constEnd(); ++it, ++idx) {
-            data.addDataPoint(it.key(), it.value(), QColor::fromHsv((idx * 360) / qMax(1, totals.size()), 200, 220));
+            data.addDataPoint(it.key(), it.value(),
+                              QColor::fromHsv(static_cast<int>(idx * 360LL / totals.size()), 200, 220));
         }
     }
 

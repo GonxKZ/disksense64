@@ -23,10 +23,10 @@ int test_sha256_basic() {
     sha256_final(&ctx, hash);
 
     // Convert to hex string
-    for (int i = 0; i < SHA256_BLOCK_SIZE; i++) {
+    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++) {
         sprintf(hex_hash + i * 2, "%02x", hash[i]);
     }
-    hex_hash[SHA256_BLOCK_SIZE * 2] = '\0';
+    hex_hash[sizeof(hex_hash) - 1] = '\0';
 
     if (strcmp(hex_hash, expected_hash1) != 0) {
         printf("Test 1 failed: expected %s, got %s\n", expected_hash1, hex_hash);
@@ -39,10 +39,10 @@ int test_sha256_basic() {
     sha256_final(&ctx, hash);
 
     // Convert to hex string
-    for (int i = 0; i < SHA256_BLOCK_SIZE; i++) {
+    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++) {
         sprintf(hex_hash + i * 2, "%02x", hash[i]);
     }
-    hex_hash[SHA256_BLOCK_SIZE * 2] = '\0';
+    hex_hash[sizeof(hex_hash) - 1] = '\0';
 
     if (strcmp(hex_hash, expected_hash2) != 0) {
         printf("Test 2 failed: expected %s, got %s\n", expected_hash2, hex_hash);
@@ -55,10 +55,10 @@ int test_sha256_basic() {
     sha256_final(&ctx, hash);
 
     // Convert to hex string
-    for (int i = 0; i < SHA256_BLOCK_SIZE; i++) {
+    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++) {
         sprintf(hex_hash + i * 2, "%02x", hash[i]);
     }
-    hex_hash[SHA256_BLOCK_SIZE * 2] = '\0';
+    hex_hash[sizeof(hex_hash) - 1] = '\0';
 
     if (strcmp(hex_hash, expected_hash3) != 0) {
         printf("Test 3 failed: expected %s, got %s\n", expected_hash3, hex_hash);

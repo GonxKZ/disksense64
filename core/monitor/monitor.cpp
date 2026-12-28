@@ -1,5 +1,6 @@
 #include "monitor.h"
 #include <chrono>
+#include <iostream>
 #include <vector>
 #include <filesystem>
 
@@ -145,17 +146,18 @@ void FsMonitor::run() {
             if (it->is_directory(ec))
                 add_watch(it->path().string());
         }
-    } catch (...) {
+    } catch (const std::exception& e) {
+        std::cerr << "Warning: Could not watch everything in " << m_root << ": " << e.what() << std::endl;
     }
     std::vector<char> buf(64 * 1024);
     while (m_running.load()) {
-        int n = (int)read(fd, buf.data(), buf.size());
+        const ssize_t n = read(fd, buf.data(), buf.size());
         if (n <= 0) {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             continue;
         }
-        int i = 0;
-        while (i < n) {
+        size_t i = 0;
+        while (i < static_cast<size_t>(n)) {
             struct inotify_event* ev = (struct inotify_event*)(buf.data() + i);
             auto it = wdmap.find(ev->wd);
             std::string dir = (it != wdmap.end() ? it->second : m_root);

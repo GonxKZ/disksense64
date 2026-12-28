@@ -35,6 +35,7 @@ CliResult runCli(const std::vector<std::string>& arguments, const std::string& i
         command += ' ' + shellQuoted(argument);
     command +=
         " <" + shellQuoted(typed.string()) + " >" + shellQuoted(output.string()) + " 2>" + shellQuoted(errors.string());
+    // NOLINTBEGIN(cert-env33-c): the shell is what a person uses, and it is the same call on every system
 #ifdef _WIN32
     // cmd takes away the first and the last quote of the line
     const int exitCode = std::system(shellQuoted(command).c_str());
@@ -44,6 +45,7 @@ CliResult runCli(const std::vector<std::string>& arguments, const std::string& i
         throw std::runtime_error("the shell did not end normally");
     const int exitCode = WEXITSTATUS(status);
 #endif
+    // NOLINTEND(cert-env33-c)
     return {exitCode, readFile(output), readFile(errors)};
 }
 

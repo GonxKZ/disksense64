@@ -31,8 +31,7 @@ TEST_CASE("scanning the same folder again keeps one entry per file, with its las
 
     CHECK(paths(index.all()) == Paths{"/a/notes.txt", "/a/photo.jpg"});
     CHECK_FALSE(index.get(1, 10).has_value());
-    REQUIRE(index.get(1, 12).has_value());
-    CHECK(index.get(1, 12)->sizeLogical == 150);
+    CHECK(index.get(1, 12).value_or(FileEntry{}).sizeLogical == 150);
 }
 
 TEST_CASE("files can be found by their size") {

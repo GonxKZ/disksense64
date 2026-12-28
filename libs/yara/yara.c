@@ -16,9 +16,10 @@ static int g_rules_loaded = 0;
 // Helper function to duplicate string
 static char* strdup_safe(const char* str) {
     if (!str) return NULL;
-    char* dup = (char*)malloc(strlen(str) + 1);
+    const size_t size = strlen(str) + 1;
+    char* dup = (char*)malloc(size);
     if (dup) {
-        strcpy(dup, str);
+        memcpy(dup, str, size);
     }
     return dup;
 }
@@ -101,7 +102,7 @@ void yara_options_free(yara_options_t* options) {
             for (size_t i = 0; i < options->exclude_count; i++) {
                 free(options->exclude_patterns[i]);
             }
-            free(options->exclude_patterns);
+            free((void*)options->exclude_patterns);
         }
         memset(options, 0, sizeof(yara_options_t));
     }
@@ -406,7 +407,8 @@ int yara_add_exclude_pattern(yara_options_t* options, const char* pattern) {
     }
     
     // Reallocate exclude patterns array
-    char** new_patterns = (char**)realloc(options->exclude_patterns, (options->exclude_count + 1) * sizeof(char*));
+    char** new_patterns =
+        (char**)realloc((void*)options->exclude_patterns, (options->exclude_count + 1) * sizeof(char*));
     if (!new_patterns) {
         return -1;
     }
@@ -428,7 +430,7 @@ void yara_clear_exclude_patterns(yara_options_t* options) {
             for (size_t i = 0; i < options->exclude_count; i++) {
                 free(options->exclude_patterns[i]);
             }
-            free(options->exclude_patterns);
+            free((void*)options->exclude_patterns);
             options->exclude_patterns = NULL;
             options->exclude_count = 0;
         }

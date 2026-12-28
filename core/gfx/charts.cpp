@@ -31,7 +31,7 @@ double ChartData::totalValue() const {
     return total;
 }
 
-int ChartData::count() const { return m_dataPoints.size(); }
+int ChartData::count() const { return static_cast<int>(m_dataPoints.size()); }
 
 // Chart implementation
 Chart::Chart(QObject* parent)

@@ -84,7 +84,7 @@ void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node&
         }
 
         double angle = spanAngle * (double(child.size) / double(node.size));
-        QColor color = QColor::fromHsv((child.name.size() * 37) % 360, 200, 220);
+        QColor color = QColor::fromHsv(static_cast<int>((child.name.size() * 37) % 360), 200, 220);
         painter.setBrush(color);
         painter.setPen(Qt::NoPen);
 

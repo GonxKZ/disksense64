@@ -267,7 +267,7 @@ file_handle_t FileUtils::create_mapped_file(const std::string& path, size_t size
         return -1;
     }
 
-    if (ftruncate(fd, size) == -1) {
+    if (ftruncate(fd, static_cast<off_t>(size)) == -1) {
         close(fd);
         return -1;
     }

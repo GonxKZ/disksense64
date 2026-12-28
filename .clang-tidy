@@ -1,0 +1,21 @@
+# Three rules of these groups are off:
+# - easily-swappable-parameters dislikes any two arguments of the same type that go together
+# - err33-c wants the result of every printf() checked
+# - DeprecatedOrUnsafeBufferHandling wants memcpy_s() and the like, which glibc does not have
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  -bugprone-easily-swappable-parameters,
+  -cert-err33-c,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
+CheckOptions:
+  # Constants such as 64 * 1024 cannot overflow without a compiler warning
+  bugprone-implicit-widening-of-multiplication-result.IgnoreConstantIntExpr: true
+  # The charts turn sizes into pixels, and there a lost decimal does not matter
+  bugprone-narrowing-conversions.WarnOnFloatingPointNarrowingConversion: false
+  bugprone-narrowing-conversions.WarnOnIntegerToFloatingPointNarrowingConversion: false
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(apps|benchmarks|core|include|libs|modules|platform|tests)/'
+ExcludeHeaderFilterRegex: '/build/'
