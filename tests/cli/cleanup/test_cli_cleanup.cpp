@@ -21,6 +21,17 @@ TEST_CASE("it lists what is left over and does not touch it") {
     CHECK(test_support::readTree(folder.path()) == before);
 }
 
+TEST_CASE("days that are not a number are an error, and do not list every file") {
+    test_support::TemporaryFolder folder;
+    test_support::writeFile(folder.path() / "today.log", "mine");
+
+    const auto result = runCli({"cleanup", folder.path().string(), "--older-than=month"});
+
+    CHECK(result.exitCode == 1);
+    CHECK(result.errors == doctest::Contains("--older-than=month"));
+    CHECK_FALSE(result.output == doctest::Contains("today.log"));
+}
+
 TEST_CASE("taking it away is off, even with permission to delete") {
     test_support::setVariable("DISKSENSE_ALLOW_DELETE", "1");
     test_support::TemporaryFolder folder;

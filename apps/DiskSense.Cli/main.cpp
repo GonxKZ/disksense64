@@ -166,7 +166,12 @@ int main(int argc, char* argv[]) {
         for (int i = 3; i < argc; i++) {
             std::string arg(argv[i]);
             if (arg.rfind("--older-than=", 0) == 0) {
-                try { copt.olderThanDays = std::stoi(arg.substr(13)); } catch (...) {}
+                try {
+                    copt.olderThanDays = std::stoi(arg.substr(13));
+                } catch (...) {
+                    std::cerr << "Invalid older-than value: " << arg << std::endl;
+                    return 1;
+                }
             } else if (arg.rfind("--extensions=", 0) == 0) {
                 copt.extensions.clear();
                 std::string list = arg.substr(13);
