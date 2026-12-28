@@ -44,8 +44,8 @@ describes more than the programs do. The guides in `docs/guia/` say what each fu
 - `cleanup --older-than` listed every file when the days were not a number. Now it is an error.
 
 ### Security
-- The name of a file could give orders to the terminal, or look like another file in what `cleanup` lists. Its control
-  characters are now written as `?`.
+- The name of a file could give orders to the terminal, look like another file in a list, or be read as HTML in the
+  window. Both programs now show it as it is, with `?` in place of its control characters.
 
 ## [1.0.0] - 2023-09-02
 

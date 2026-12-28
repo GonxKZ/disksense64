@@ -3,12 +3,14 @@
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QTextEdit>
 #include <QVBoxLayout>
+
+#include "libs/utils/utils.h"
 
 namespace modules::frontend::widgets {
 
@@ -32,9 +34,10 @@ ResultsDisplay::ResultsDisplay(QWidget* parent)
     auto* scrollArea = new QScrollArea();
     scrollArea->setWidgetResizable(true);
 
-    m_textDisplay = new QTextEdit();
+    // Not a QTextEdit, which would read a name such as "<b>.txt" as HTML
+    m_textDisplay = new QPlainTextEdit();
     m_textDisplay->setReadOnly(true);
-    m_textDisplay->setLineWrapMode(QTextEdit::NoWrap);
+    m_textDisplay->setLineWrapMode(QPlainTextEdit::NoWrap);
 
     scrollArea->setWidget(m_textDisplay);
     mainLayout->addWidget(scrollArea, 1);
@@ -53,8 +56,9 @@ ResultsDisplay::~ResultsDisplay() = default;
 
 void ResultsDisplay::addMessage(const QString& message) {
     const QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
-    const QString formattedMessage = QStringLiteral("[%1] %2").arg(timestamp, message);
-    m_textDisplay->append(formattedMessage);
+    // Each message is one line, also when it has the name of a file with a line break
+    const QString line = QString::fromStdString(StringUtils::printable(message.toStdString()));
+    m_textDisplay->appendPlainText(QStringLiteral("[%1] %2").arg(timestamp, line));
 
     if (QScrollBar* scrollbar = m_textDisplay->verticalScrollBar()) {
         scrollbar->setValue(scrollbar->maximum());

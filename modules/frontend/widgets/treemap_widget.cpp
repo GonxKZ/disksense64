@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
+#include <QTextDocument>
 #include <QToolTip>
 #include <QUrl>
 #include <QBrush>
@@ -132,11 +133,12 @@ void TreemapWidget::mousePressEvent(QMouseEvent* event) {
             update();
 
             if (m_hoveredNode) {
-                const QString info = QString("Name: %1\nSize: %2\nPath: %3")
-                                         .arg(QString::fromStdString(m_hoveredNode->name))
-                                         .arg(formatFileSize(m_hoveredNode->totalSize))
-                                         .arg(QString::fromStdString(m_hoveredNode->fileEntry.fullPath));
-                QToolTip::showText(event->globalPosition().toPoint(), info, this);
+                const QString info =
+                    QString::fromStdString("Name: " + StringUtils::printable(m_hoveredNode->name) +
+                                           "\nSize: " + formatFileSize(m_hoveredNode->totalSize).toStdString() +
+                                           "\nPath: " + StringUtils::printable(m_hoveredNode->fileEntry.fullPath));
+                // A tooltip would read a name such as "<b>.txt" as HTML
+                QToolTip::showText(event->globalPosition().toPoint(), Qt::convertFromPlainText(info), this);
             }
         }
     } else if (event->button() == Qt::RightButton) {

@@ -1,8 +1,8 @@
 #include <QtTest/QTest>
 #include <QSignalSpy>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QProgressBar>
-#include <QTextEdit>
 
 #include "modules/frontend/widgets/results_display.h"
 
@@ -15,6 +15,7 @@ private slots:
     void initializesWithIdleState();
     void togglesProgressVisibility();
     void appendsMessagesAndClears();
+    void showsTheNamesOfTheFilesAsTheyAre();
     void emitsCancelSignal();
 };
 
@@ -22,7 +23,7 @@ void ResultsDisplayTest::initializesWithIdleState() {
     ResultsDisplay widget;
     auto* progress = widget.findChild<QProgressBar*>();
     auto* cancel = widget.findChild<QPushButton*>();
-    auto* text = widget.findChild<QTextEdit*>();
+    auto* text = widget.findChild<QPlainTextEdit*>();
 
     QVERIFY(progress);
     QVERIFY(cancel);
@@ -55,13 +56,26 @@ void ResultsDisplayTest::togglesProgressVisibility() {
 
 void ResultsDisplayTest::appendsMessagesAndClears() {
     ResultsDisplay widget;
-    auto* text = widget.findChild<QTextEdit*>();
+    auto* text = widget.findChild<QPlainTextEdit*>();
 
     widget.addMessage("Finished indexing");
     QVERIFY(text->toPlainText().contains("Finished indexing"));
 
     widget.clear();
     QVERIFY(text->toPlainText().isEmpty());
+}
+
+void ResultsDisplayTest::showsTheNamesOfTheFilesAsTheyAre() {
+    ResultsDisplay widget;
+    auto* text = widget.findChild<QPlainTextEdit*>();
+
+    widget.addMessage("[FILE] <b>a</b><!--.tmp (3)");
+    widget.addMessage("[FILE] c\n[FILE] made-up.tmp (3)");
+
+    const QStringList lines = text->toPlainText().split('\n');
+    QCOMPARE(lines.size(), 2);
+    QVERIFY(lines[0].endsWith("[FILE] <b>a</b><!--.tmp (3)"));
+    QVERIFY(lines[1].endsWith("[FILE] c?[FILE] made-up.tmp (3)"));
 }
 
 void ResultsDisplayTest::emitsCancelSignal() {

@@ -1,6 +1,8 @@
 #include <QtTest/QTest>
 #include <QImage>
 #include <QPainter>
+#include <QTextDocumentFragment>
+#include <QToolTip>
 
 #include "modules/frontend/widgets/treemap_widget.h"
 
@@ -53,6 +55,7 @@ private slots:
     void initializesWithMouseTracking();
     void setsAndClearsTreemap();
     void rendersTreemapWithoutCrashing();
+    void showsTheNameOfTheFileAsItIs();
 };
 
 void TreemapWidgetTest::initializesWithMouseTracking() {
@@ -87,6 +90,22 @@ void TreemapWidgetTest::rendersTreemapWithoutCrashing() {
 
     QVERIFY(widget.hasTreemap());
     QCOMPARE(widget.nodeCount(), 4);
+}
+
+void TreemapWidgetTest::showsTheNameOfTheFileAsItIs() {
+    auto root = std::make_unique<TreemapNode>();
+    root->name = "<b>a</b>\nSize: 5.00 TB";
+    root->totalSize = 3;
+    TreemapWidget widget;
+    widget.resize(320, 200);
+    widget.setTreemap(std::move(root));
+    widget.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&widget));
+
+    QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, QPoint(10, 10));
+
+    const QString whatIsRead = QTextDocumentFragment::fromHtml(QToolTip::text()).toPlainText();
+    QVERIFY(whatIsRead.startsWith("Name: <b>a</b>?Size: 5.00 TB\nSize: 3.00 B\n"));
 }
 
 QTEST_MAIN(TreemapWidgetTest)

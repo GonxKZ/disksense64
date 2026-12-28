@@ -6,8 +6,8 @@
 #include <QFileDialog>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPlainTextEdit>
 #include <QTest>
-#include <QTextEdit>
 #include <QTimer>
 
 namespace test_support {
@@ -37,7 +37,7 @@ std::string hint(const QAction& entry) {
 std::string results(MainWindow& window) {
     QString text;
     for (const auto* panel : window.findChildren<ResultsDisplay*>())
-        text += panel->findChild<QTextEdit*>()->toPlainText();
+        text += panel->findChild<QPlainTextEdit*>()->toPlainText();
     return text.toStdString();
 }
 

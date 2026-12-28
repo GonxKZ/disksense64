@@ -5,9 +5,9 @@
 #include <memory>
 
 class QLabel;
+class QPlainTextEdit;
 class QPushButton;
 class QProgressBar;
-class QTextEdit;
 class QString;
 
 namespace modules::frontend::widgets {
@@ -32,7 +32,7 @@ signals:
     void cancelRequested();
 
 private:
-    QTextEdit* m_textDisplay;
+    QPlainTextEdit* m_textDisplay;
     QProgressBar* m_progressBar;
     QLabel* m_statusLabel;
     QPushButton* m_cancelButton;
