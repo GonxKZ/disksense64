@@ -27,3 +27,4 @@
 - El final de un escaneo solo se nota en la barra de abajo, que pasa de «Scanning…» a «Ready». El mensaje de comienzo sale en otra pestaña, la siguiente a la que se está mirando.
 - Los escaneos que lanzan el asistente y «Dashboard» no dibujan el mapa ni cuentan para «Trends».
 - La interfaz mezcla textos en español y en inglés.
+- Con el escritorio en claro, el asistente, los menús, las tablas y los ajustes salen con letra clara sobre fondo claro, y casi no se leen.

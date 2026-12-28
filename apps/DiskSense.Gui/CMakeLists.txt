@@ -2,6 +2,7 @@ set(CMAKE_AUTOMOC ON)
 
 # Everything but main() is a library, so that the tests can open the window
 add_library(disksense_window STATIC
+    theme/theme.cpp
     ui/dashboardtab.cpp
     ui/mainwindow.cpp
     ui/onboardingdialog.cpp
