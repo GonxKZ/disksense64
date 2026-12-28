@@ -14,8 +14,8 @@ target_include_directories(disksense_window
     PRIVATE ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(disksense_window
-    PUBLIC core_ops modules_frontend platform_util Qt6::Widgets
-    PRIVATE core_gfx core_index core_safety core_scan lib_utils lib_yara platform_i18n
+    PUBLIC core_cleanup modules_frontend platform_util Qt6::Widgets
+    PRIVATE core_gfx core_index core_monitor core_ops core_safety core_scan lib_utils lib_yara platform_i18n
 )
 
 # Qt links the .qm files into every program that uses the library

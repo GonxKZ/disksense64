@@ -8,8 +8,8 @@
 #include "core/ops/dedupe.h"
 #include "core/model/model.h"
 #include "libs/utils/utils.h"
-#include "core/ops/secure_delete.h"
-#include "core/ops/cleanup.h"
+#include "core/cleanup/secure_delete.h"
+#include "core/cleanup/cleanup.h"
 #include <fstream>
 
 void printUsage(const char* programName) {

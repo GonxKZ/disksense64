@@ -139,8 +139,8 @@ std::vector<FileEntry> Deduplicator::computeFullHashes(const std::vector<FileEnt
 
     std::vector<FileEntry> withHashes; withHashes.reserve(candidates.size());
 
-    for (auto fe : candidates) { // copy; we will set sha256 on the copy
-        if (fe.sha256.has_value() && !fe.sha256->empty()) {
+    for (auto fe : candidates) { // copy; we will set contentHash on the copy
+        if (fe.contentHash.has_value() && !fe.contentHash->empty()) {
             withHashes.push_back(std::move(fe));
             continue;
         }
@@ -170,7 +170,7 @@ std::vector<FileEntry> Deduplicator::computeFullHashes(const std::vector<FileEnt
         }
         std::vector<uint8_t> digest(BLAKE3_OUT_LEN);
         blake3_hash_finalize(&st, digest.data(), BLAKE3_OUT_LEN);
-        fe.sha256 = std::move(digest); // reuse sha256 field to store full-file BLAKE3 digest
+        fe.contentHash = std::move(digest);
         withHashes.push_back(std::move(fe));
     }
 
@@ -183,8 +183,8 @@ std::map<std::string, std::vector<FileEntry>> Deduplicator::groupByHash(const st
     
     // Group by full hash
     for (const auto& file : files) {
-        if (file.sha256.has_value()) {
-            std::string hash(file.sha256->begin(), file.sha256->end());
+        if (file.contentHash.has_value()) {
+            std::string hash(file.contentHash->begin(), file.contentHash->end());
             hashGroups[hash].push_back(file);
         } else if (file.headTail16.has_value()) {
             // Fallback to head/tail if full hash is not available

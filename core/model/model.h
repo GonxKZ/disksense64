@@ -58,7 +58,7 @@ struct FileEntry {
 
     // Signatures
     std::optional<std::vector<uint8_t>> headTail16;  // 16KB head + 16KB tail hash
-    std::optional<std::vector<uint8_t>> sha256;      // Full file SHA-256 hash
+    std::optional<std::vector<uint8_t>> contentHash; // Hash of the whole file
     std::optional<std::vector<uint8_t>> perceptualHash; // Image/audio perceptual hash
 
     // Media information

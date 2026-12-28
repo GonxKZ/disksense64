@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "core/ops/cleanup.h"
+#include "core/cleanup/cleanup.h"
 #include "tests/support/test_support.h"
 
 namespace fs = std::filesystem;

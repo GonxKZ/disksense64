@@ -173,7 +173,7 @@ void Scanner::processFile(const std::string& path,
     }
 
     if (options.computeFullHash && fileSize > 0) {
-        entry.sha256 = computeFullHash(path);
+        entry.contentHash = computeFullHash(path);
     }
 
     // Extract file ID

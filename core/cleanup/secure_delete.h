@@ -1,5 +1,5 @@
-#ifndef CORE_OPS_SECURE_DELETE_H
-#define CORE_OPS_SECURE_DELETE_H
+#ifndef CORE_CLEANUP_SECURE_DELETE_H
+#define CORE_CLEANUP_SECURE_DELETE_H
 
 #include <string>
 #include <cstddef>

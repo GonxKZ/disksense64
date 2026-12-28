@@ -4,8 +4,8 @@
 #include <string>
 #include <filesystem>
 #include "core/safety/safety.h"
-#include "core/ops/cleanup.h"
-#include "core/ops/secure_delete.h"
+#include "core/cleanup/cleanup.h"
+#include "core/cleanup/secure_delete.h"
 
 #if defined(_WIN32)
 #include <windows.h>

@@ -1,5 +1,5 @@
-#ifndef CORE_OPS_CLEANUP_H
-#define CORE_OPS_CLEANUP_H
+#ifndef CORE_CLEANUP_CLEANUP_H
+#define CORE_CLEANUP_CLEANUP_H
 
 #include <string>
 #include <vector>
@@ -34,4 +34,4 @@ size_t cleanup_apply(const CleanupReport& report, const CleanupOptions& opts);
 // Undo files quarantined in a previous cleanup. Returns number of items restored.
 size_t cleanup_undo_quarantine(const std::string& quarantineDir);
 
-#endif // CORE_OPS_CLEANUP_H
+#endif // CORE_CLEANUP_CLEANUP_H

@@ -5,7 +5,7 @@
 #include <string>
 #include <filesystem>
 #include <cstdio>
-#include "core/scan/monitor.h"
+#include "core/monitor/monitor.h"
 
 int main() {
     std::string dir = (std::filesystem::temp_directory_path() / "ds_inotify_test").string();

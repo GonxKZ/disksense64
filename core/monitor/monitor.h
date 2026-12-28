@@ -1,5 +1,5 @@
-#ifndef CORE_SCAN_MONITOR_H
-#define CORE_SCAN_MONITOR_H
+#ifndef CORE_MONITOR_MONITOR_H
+#define CORE_MONITOR_MONITOR_H
 
 #include <functional>
 #include <string>
@@ -32,4 +32,4 @@ private:
     void run();
 };
 
-#endif // CORE_SCAN_MONITOR_H
+#endif // CORE_MONITOR_MONITOR_H

@@ -6,7 +6,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <memory>
-#include "core/ops/cleanup.h"
+#include "core/cleanup/cleanup.h"
 #include "modules/frontend/widgets/treemap_widget.h"
 #include "modules/frontend/widgets/results_display.h"
 #include "modules/frontend/widgets/chart_widget.h"
