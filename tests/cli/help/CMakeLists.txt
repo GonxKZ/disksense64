@@ -1,0 +1,1 @@
+disksense_add_test(test_cli_help SOURCES made_up_command.cpp test_cli_help.cpp LIBRARIES cli_program cli_support)
