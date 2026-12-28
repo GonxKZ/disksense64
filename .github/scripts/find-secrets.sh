@@ -20,7 +20,7 @@ in_container() {
 # to end well and say nothing: after a warning, gitleaks can leave a part unread.
 if ! problems="$(in_container --entrypoint sh "$gitleaks" -c 'git -C /repo log -p -U0 "$@" 2>&1 >/dev/null' sh "${history[@]}")" ||
     [ -n "$problems" ]; then
-    echo "Git cannot read the whole history. $problems" >&2
+    echo "Git has problems with this history, so part of it could be left unread: $problems" >&2
     exit 1
 fi
 in_container "$gitleaks" git --no-banner --redact --verbose --log-opts="${history[*]}" /repo
