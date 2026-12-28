@@ -45,7 +45,7 @@ uvx --from clang-format==21.1.8 git-clang-format --extensions c,cpp,h origin/mas
 
 - Una carpeta con su `CMakeLists.txt` dentro de `core/`, `third_party/`, `benchmarks/`, `tests/unit/`, `tests/cli/`, `tests/gui/` o `tests/repo/` entra sola en la compilación.
 - Un archivo nuevo tiene que estar en la receta de su carpeta. Si no, falla la prueba `check_sources`. Las dos listas de `tests/repo/sources/` nombran el código que ya no usa ningún programa y que se va a retirar.
-- Cada biblioteca ajena va en su carpeta de `third_party/`, con un `NOTICE.md` que dice su versión, de dónde sale y su licencia.
+- Cada biblioteca ajena va en su carpeta de `third_party/`, con un `NOTICE.md` que dice su versión, de dónde sale, su licencia y quién la usa. La prueba `check_notices` falla si falta algo o si la licencia no está entre las que admite.
 
 ## Pruebas
 
