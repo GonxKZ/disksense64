@@ -1,27 +1,64 @@
-# Desarrollo y Mantenibilidad
+# Desarrollo
 
-Objetivo: mantener un codebase seguro, portable y fácil de evolucionar.
+Todo se compila desde el `CMakeLists.txt` de la raíz con las configuraciones de `CMakePresets.json`, que CMake llama *presets*. Hacen falta CMake 3.25 y un compilador que entienda C++20.
 
-Convenciones
-- C++20/C17; evitar dependencias innecesarias en rutas calientes.
-- Modo Seguro (no destructivo) por defecto: nunca introducir rutas que omitan `safety::deletion_allowed()`.
-- Preferir utilidades de `platform/util` para lógica específica de plataforma (Trash/Recycle, etc.).
-- i18n: todas las cadenas visibles se deben marcar para traducción y pasar por el gestor i18n.
+| Preset | Qué compila |
+|---|---|
+| `cli` | La consola. No busca Qt. |
+| `gui` | La consola y la ventana. |
+| `release` | Los dos programas como se repartirían: optimizados y con las protecciones del compilador. |
+| `asan` | Los dos, con AddressSanitizer y UndefinedBehaviorSanitizer, que paran el programa si usa mal la memoria o hace algo que C++ deja sin definir. |
+| `tsan` | La consola, con ThreadSanitizer, que avisa si dos hilos se pisan. |
+| `coverage` | Los dos, contando qué líneas ejecutan las pruebas. |
+| `windows` | La consola y sus pruebas para Windows, con el compilador MinGW-w64 de Linux. |
 
-Formato y estilo
-- `.editorconfig` y `.clang-format` incluidos. Ejecutar un formateo antes de PRs.
+Las órdenes son las mismas con todos:
 
-Opciones de compilación útiles
-- `-DENABLE_WERROR=ON`: warnings como error (CI o desarrollo estricto).
-- `-DENABLE_SANITIZERS=ON` (no MSVC): Address/UB sanitizers para detectar errores de memoria.
+```sh
+cmake --preset gui
+cmake --build --preset gui
+ctest --preset gui
+```
 
-Pruebas
-- Suite mínima estable (CLI) para cambios frecuentes: hashing, utils, safety, trash, dedupe.
-- Tests condicionados a plataforma: MFT (sólo Windows), Trash (Linux/Windows) ya contemplados.
+`windows` no tiene la tercera, porque Linux no puede ejecutar esas pruebas.
 
-Traducciones
-- Generar/actualizar con `scripts/generate_translations.sh` (requiere Qt tools: lupdate/lrelease).
+El CI instala más paquetes de los que pide el README. Están todos en una lista:
 
-Ramas y CI
-- CI compila Linux/Windows (Qt 6 vía aqtinstall), genera `.qm` y ejecuta tests mínimos.
+```sh
+xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes
+```
 
+## Antes de subir un cambio
+
+El CI rechaza cualquier aviso del compilador, el código que no sigue `.clang-format` y lo que encuentran las reglas de `.clang-tidy`:
+
+```sh
+cmake --preset gui -DENABLE_WERROR=ON
+cmake --build --preset gui
+run-clang-tidy-21 -p build/gui -quiet "$PWD/(apps|benchmarks|core|libs|modules|platform|tests)/"
+uvx --from clang-format==21.1.8 git-clang-format --extensions c,cpp,h origin/master
+```
+
+`run-clang-tidy-21` está en el paquete `clang-tidy-21`. `git-clang-format` solo toca las líneas que han cambiado desde `origin/master`.
+
+## Añadir código
+
+- Una carpeta con su `CMakeLists.txt` dentro de `core/`, `third_party/`, `benchmarks/`, `tests/unit/`, `tests/cli/`, `tests/gui/` o `tests/repo/` entra sola en la compilación.
+- Un archivo nuevo tiene que estar en la receta de su carpeta. Si no, falla la prueba `check_sources`. Las dos listas de `tests/repo/sources/` nombran el código que ya no usa ningún programa y que se va a retirar.
+- Cada biblioteca ajena va en su carpeta de `third_party/`, con un `NOTICE.md` que dice su versión, de dónde sale y su licencia.
+
+## Pruebas
+
+Una prueba se añade con `disksense_add_test`, que está en `cmake/testing.cmake`. Las nuevas usan [doctest](../third_party/doctest/NOTICE.md).
+
+Cada una se ejecuta con una carpeta personal vacía para ella sola, en `build/<preset>/sandbox/<prueba>`, así que nunca lee ni cambia los datos de quien la lanza. Sus etiquetas son los nombres de las carpetas en las que está: `ctest --preset gui -L cli` ejecuta las de `tests/cli/`.
+
+`assert` comprueba también en las pruebas optimizadas, donde el compilador suele quitarlo. `test_assertions` falla si deja de hacerlo.
+
+La cobertura se resume con `gcovr`:
+
+```sh
+gcovr --root . --filter '(apps|core|libs|modules|platform)/' build/coverage
+```
+
+ThreadSanitizer necesita que las direcciones de memoria no cambien al azar en cada arranque, que es como protege Linux a los programas. Lo arregla él solo, salvo dentro de un contenedor. Ahí hay que darle permiso con `docker run --security-opt seccomp=unconfined`: sin esa opción, de 40 intentos arrancó 3, y los demás acabaron con «incompatible memory layout».

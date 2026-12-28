@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+No version has been published yet. The entry of 1.0.0, below, is the one that the project was born with, and it
+describes more than the programs do. The guides in `docs/guia/` say what each function does today.
+
+### Added
+- The files under `core/` that `.gitignore` kept out of the repository, and later versions of the window and of the YARA
+  wrapper. Without them, nothing could be built.
+- One build for both programs, with presets for the console, the window, the sanitizers, the coverage and the release.
+  The console does not need Qt.
+- The console and its tests can be built for Windows from Linux with MinGW-w64. Nobody has run them on Windows yet.
+- `--version` in the console.
+- Tests that check the scan, the export, the cleanup and the window as a person uses them. Each one runs in an empty
+  home of its own.
+- One CI workflow, in place of six that could not pass.
+- A guide for each function, in `docs/guia/`.
+
+### Changed
+- Both programs keep their data in `$XDG_DATA_HOME/disksense64`, `~/.local/share/disksense64` or
+  `%LOCALAPPDATA%\DiskSense64`. Before, there were five folders, and one depended on where the program started.
+- The index is only in memory, and each file has one entry. What it saved on disk was never read again.
+- `scan` no longer says that it saves the index.
+- `dedupe` and "Find Duplicates" say that the search is not finished, in place of saying that there are no duplicates.
+
+### Removed
+- What can overwrite or lose files is off until it is fixed. In the window: "Apply Action", "Apply Cleanup", "Undo
+  Cleanup...", "Restore from Trash..." and "Secure Delete File...". In the console: `dedupe --action`,
+  `cleanup --simulate=0`, `cleanup --undo-quarantine` and `secure-delete`.
+
+### Fixed
+- A scan of more than 64 MiB of files never ended.
+- A second scan in the window closed the program.
+- `export` in the console said that it had exported an empty list. Now it ends with 1, says why and creates no file.
+- The hash of each file read and wrote outside its memory.
+- `cleanup --older-than` listed every file when the days were not a number. Now it is an error.
+
+## [1.0.0] - 2023-09-02
+
+### Added
+- Initial release of DiskSense64
+- Cross-platform support for Windows (32/64-bit) and Linux (32/64-bit)
+- Exact file deduplication with hardlinks
+- Disk space visualization with treemap charts
+- Residue detection and cleanup of orphaned files
+- Perceptual duplicate detection for images and audio
+- Command-line interface (CLI) application
+- Graphical user interface (GUI) application
+- Comprehensive build system with CMake
+- Unit tests and performance benchmarks
+- Documentation including README, BUILDING, CONTRIBUTING, and LICENSE files
+
+### Changed
+- None
+
+### Deprecated
+- None
+
+### Removed
+- None
+
+### Fixed
+- None
+
+### Security
+- None
