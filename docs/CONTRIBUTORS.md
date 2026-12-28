@@ -1,3 +1,5 @@
+This document does not describe the current program. The [README](../README.md) and the [guides](guia/) do, in Spanish. The entries without a name are a template that nobody filled in.
+
 # Contributors
 
 ## Core Team
