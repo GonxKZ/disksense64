@@ -9,7 +9,7 @@ The [README](../README.md) says how to build the programs. [DEVELOPMENT.md](DEVE
 - If it fixes a bug, a test that fails without it.
 - If people can notice it, a line in [CHANGELOG.md](../CHANGELOG.md), in English, and the page of the [guide](guia) up to date, in Spanish.
 - A pull request with a single subject. The template asks what was wrong, what changes and how it has been tested.
-- Names and texts in English. The branch starts with the type of change, as in `fix/keep-names-in-trash`. The commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), as in `fix(scan): skip the folders that cannot be read`. The types are `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `security`, `style` and `chore`.
+- The branch, the commits and the pull request in English. The name of the branch starts with the type of change, as in `fix/keep-names-in-trash`. The commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), as in `fix(scan): skip the folders that cannot be read`. The types are `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `security`, `style` and `chore`.
 
 No machine checks this part. The person who reviews the change does.
 
