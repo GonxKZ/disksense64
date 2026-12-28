@@ -11,7 +11,8 @@ Lo escaneado se puede guardar en un archivo, ordenar por tamaño y seguir en el 
 ## Qué falta
 
 - `export` en la consola no tiene nada que exportar, porque el índice no se guarda.
-- Un nombre de archivo con comillas deja mal escrito el JSON o el CSV, y nadie lo avisa.
+- Si un nombre tiene bytes que no son UTF-8, se exporta con «�» en su lugar.
+- Si el disco se llena mientras se exporta, el programa dice igualmente que ha ido bien.
 - «Trends» suma todas las carpetas escaneadas desde que se abrió la ventana. Si se escanea una y luego otra, la línea sube aunque el disco no haya crecido. El dibujo no lleva fechas ni tamaños.
 - La ventana no responde mientras busca los archivos más grandes.
 - No se puede buscar un archivo por su nombre.

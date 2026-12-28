@@ -25,3 +25,16 @@ TEST_CASE("Analyze lists what is left over, and the two buttons that move files 
     }
     CHECK(test_support::readTree(folder.path()) == before);
 }
+
+TEST_CASE("Analyze shows the name of a file as it is") {
+    test_support::TemporaryFolder folder;
+    const auto file = folder.path() / "<b>a%3.tmp";
+    test_support::writeFile(file, "mine");
+    MainWindow window;
+
+    test_support::answerFileDialog(folder.path());
+    test_support::button(window, "Analyze")->click();
+    REQUIRE(QTest::qWaitFor([&] { return test_support::results(window).find("[FILE]") != std::string::npos; }));
+
+    CHECK(test_support::results(window) == doctest::Contains("[FILE] " + file.string() + " (4)"));
+}

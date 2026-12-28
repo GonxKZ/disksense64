@@ -1325,11 +1325,10 @@ void MainWindow::onResidueDetect() {
             m_residueResults->addMessage(QString("Found %1 candidates, potential cleanup %2 bytes")
                                          .arg(rep.candidates.size()).arg(rep.totalSize));
             for (const auto& c : rep.candidates) {
-                QString line = QString("%1%2 (%3)")
-                                 .arg(c.isDirectory ? "[DIR]  " : "[FILE] ")
-                                 .arg(QString::fromStdString(c.path))
-                                 .arg(c.sizeBytes);
-                m_residueResults->addMessage(line);
+                // In one call to arg(): in several, a name with "%3" would show the size instead
+                m_residueResults->addMessage(QString("%1%2 (%3)")
+                                                 .arg(c.isDirectory ? "[DIR]  " : "[FILE] ",
+                                                      QString::fromStdString(c.path), QString::number(c.sizeBytes)));
             }
             m_residueResults->showProgress(false);
             // save report for apply step
@@ -1371,6 +1370,10 @@ void MainWindow::onResidueApply() {
                                  .arg(affected).arg(QString::fromStdString(opts.quarantineDir)));
 }
 
+static QJsonObject toJson(const FileEntry& file) {
+    return {{"path", QString::fromStdString(file.fullPath)}, {"size", static_cast<qint64>(file.sizeLogical)}};
+}
+
 void MainWindow::onExportResults() {
     QString out = QFileDialog::getSaveFileName(this, "Export Results", QDir::homePath() + "/disksense_export.json", "JSON (*.json);;CSV (*.csv)");
     if (out.isEmpty()) return;
@@ -1383,20 +1386,16 @@ void MainWindow::onExportResults() {
     }
     if (json) {
         f.write("[\n");
-        for (int i = 0; i < (int)files.size(); ++i) {
-            const auto& fe = files[(size_t)i];
-            QByteArray line = QByteArray("  {\"path\":\"") + QFile::encodeName(QString::fromStdString(fe.fullPath)) + QByteArray("\",\"size\":") + QByteArray::number((qlonglong)fe.sizeLogical) + "}";
-            if (i + 1 < (int)files.size()) line += ",";
-            line += "\n";
-            f.write(line);
+        for (size_t i = 0; i < files.size(); ++i) {
+            f.write("  " + QJsonDocument(toJson(files[i])).toJson(QJsonDocument::Compact));
+            f.write(i + 1 < files.size() ? ",\n" : "\n");
         }
         f.write("]\n");
     } else {
         f.write("path,size\n");
         for (const auto& fe : files) {
-            QByteArray line = QByteArray("\"") + QFile::encodeName(QString::fromStdString(fe.fullPath)) + QByteArray("\",");
-            line += QByteArray::number((qlonglong)fe.sizeLogical) + "\n";
-            f.write(line);
+            const QString path = QString::fromStdString(fe.fullPath).replace('"', "\"\"");
+            f.write(QString("\"%1\",%2\n").arg(path, QString::number(fe.sizeLogical)).toUtf8());
         }
     }
     f.close();
@@ -1553,10 +1552,8 @@ void MainWindow::onSchedulerTimeout() {
         if (exportFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             QJsonArray snapshot;
             const auto files = m_index->all();
-            for (const auto& entry : files) {
-                snapshot.append(QJsonObject{{"path", QString::fromStdString(entry.fullPath)},
-                                            {"size", static_cast<qint64>(entry.sizeLogical)}});
-            }
+            for (const auto& entry : files)
+                snapshot.append(toJson(entry));
             exportFile.write(QJsonDocument(snapshot).toJson(QJsonDocument::Indented));
         }
 
