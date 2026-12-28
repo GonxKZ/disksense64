@@ -19,7 +19,7 @@ defaults:
 jobs:
   # Each step runs although another one fails, to see everything that there is to fix
   checks:
-    name: Secrets, copied code and workflows
+    name: Secrets, dependencies and workflows
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -38,6 +38,14 @@ jobs:
         env:
           OSV_SCANNER: ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
         run: docker run --rm --volume "$PWD:/repo:ro" "$OSV_SCANNER" scan source --recursive --allow-no-lockfiles /repo
+      # GitHub only knows the actions, because nothing else here has a list of dependencies that it can read. The
+      # licences are those of tests/repo/notices/check_notices.cmake
+      - name: Review the dependencies that change
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-scopes: runtime, development, unknown
+          allow-licenses: Apache-2.0, blessing, BSD-3-Clause, CC0-1.0, LGPL-3.0-only, MIT
       - name: Run actionlint
         if: ${{ !cancelled() }}
         env:
