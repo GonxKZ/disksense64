@@ -18,6 +18,8 @@ DiskSense.Cli cleanup ~/Descargas --older-than=30
 
 Sin órdenes, enseña la ayuda. Una orden que falla acaba con el código 1 y explica por qué en la salida de errores.
 
+El nombre de un archivo puede llevar caracteres que la terminal toma por órdenes, como la de borrar la pantalla. Salen como `?`.
+
 ## Qué está apagado
 
 `dedupe --action`, `cleanup --simulate=0`, `cleanup --undo-quarantine` y `secure-delete` acaban con 1 sin tocar nada.

@@ -43,6 +43,10 @@ describes more than the programs do. The guides in `docs/guia/` say what each fu
 - The hash of each file read and wrote outside its memory.
 - `cleanup --older-than` listed every file when the days were not a number. Now it is an error.
 
+### Security
+- The name of a file could give orders to the terminal, or look like another file in what `cleanup` lists. Its control
+  characters are now written as `?`.
+
 ## [1.0.0] - 2023-09-02
 
 ### Added

@@ -51,6 +51,11 @@ int test_string_utils() {
     assert(parts[1] == "b");
     assert(parts[2] == "c");
 
+    // Test that a text cannot give orders to the terminal. In some, U+009B does the same as ESC [
+    assert(StringUtils::printable("a\033[2J\nb\177") == "a?[2J?b?");
+    assert(StringUtils::printable("a\302\2332J") == "a?2J");
+    assert(StringUtils::printable("Año 2025 \302") == "Año 2025 \302");
+
     std::cout << "StringUtils tests passed!" << std::endl;
     return 0;
 }

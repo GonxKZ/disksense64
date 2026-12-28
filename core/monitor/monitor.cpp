@@ -3,6 +3,7 @@
 #include <iostream>
 #include <vector>
 #include <filesystem>
+#include "libs/utils/utils.h"
 
 FsMonitor::FsMonitor()
     : m_running(false) {}
@@ -147,7 +148,8 @@ void FsMonitor::run() {
                 add_watch(it->path().string());
         }
     } catch (const std::exception& e) {
-        std::cerr << "Warning: Could not watch everything in " << m_root << ": " << e.what() << std::endl;
+        std::cerr << "Warning: Could not watch everything in " << StringUtils::printable(m_root + ": " + e.what())
+                  << std::endl;
     }
     std::vector<char> buf(64 * 1024);
     while (m_running.load()) {

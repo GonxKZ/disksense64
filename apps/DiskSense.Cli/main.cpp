@@ -71,7 +71,7 @@ int main(int argc, char* argv[]) {
 
     std::string index_path = platform::data_folder().string();
 
-    std::cout << "DiskSense64 - Starting analysis of: " << platform_path << std::endl;
+    std::cout << "DiskSense64 - Starting analysis of: " << StringUtils::printable(platform_path) << std::endl;
     std::cout << std::endl;
 
     auto start_time = std::chrono::high_resolution_clock::now();
@@ -192,7 +192,8 @@ int main(int argc, char* argv[]) {
         std::cout << "Residue candidates: " << report.candidates.size() << std::endl;
         std::cout << "Total potential cleanup: " << report.totalSize << " bytes" << std::endl;
         for (const auto& c : report.candidates) {
-            std::cout << (c.isDirectory ? "[DIR]  " : "[FILE] ") << c.path << " (" << c.sizeBytes << ")" << std::endl;
+            std::cout << (c.isDirectory ? "[DIR]  " : "[FILE] ") << StringUtils::printable(c.path) << " ("
+                      << c.sizeBytes << ")" << std::endl;
         }
         std::cout << "Simulation only. No changes were made." << std::endl;
     }

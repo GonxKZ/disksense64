@@ -21,6 +21,22 @@ TEST_CASE("it lists what is left over and does not touch it") {
     CHECK(test_support::readTree(folder.path()) == before);
 }
 
+#ifndef _WIN32 // which does not allow these names
+TEST_CASE("the name of a file cannot give orders to the terminal or look like another file") {
+    test_support::TemporaryFolder folder;
+    test_support::writeFile(folder.path() / "a\033[2Jb.tmp", "ESC [ 2 J clears the screen");
+    test_support::writeFile(folder.path() / "c\n[FILE] made-up.tmp", "two lines");
+    test_support::writeFile(folder.path() / "ñandú.tmp", "nothing odd");
+
+    const auto result = runCli({"cleanup", folder.path().string()});
+
+    CHECK(result.output == doctest::Contains("/a?[2Jb.tmp"));
+    CHECK(result.output == doctest::Contains("/c?[FILE] made-up.tmp"));
+    CHECK(result.output == doctest::Contains("/ñandú.tmp"));
+    CHECK_FALSE(result.output == doctest::Contains("\033"));
+}
+#endif
+
 TEST_CASE("days that are not a number are an error, and do not list every file") {
     test_support::TemporaryFolder folder;
     test_support::writeFile(folder.path() / "today.log", "mine");

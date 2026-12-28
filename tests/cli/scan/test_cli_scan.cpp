@@ -31,3 +31,17 @@ TEST_CASE("without a home it does not write in the folder that it scans") {
     CHECK(result.exitCode == 0);
     CHECK(test_support::readTree(folder.path()) == before);
 }
+
+#ifndef _WIN32 // which does not allow this name
+TEST_CASE("the name in a warning cannot give orders to the terminal") {
+    // A link to itself cannot be opened
+    test_support::TemporaryFolder folder;
+    const std::string name = "a\033[2Jb";
+    std::filesystem::create_symlink(name, folder.path() / name);
+
+    const auto result = runCli({"scan", folder.path().string()});
+
+    CHECK(result.errors == doctest::Contains("/a?[2Jb"));
+    CHECK_FALSE(result.errors == doctest::Contains("\033"));
+}
+#endif

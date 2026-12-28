@@ -699,7 +699,7 @@ void MainWindow::onDashboardScanRequested(const QString& path) {
                     if (out) QMetaObject::invokeMethod(out, "addMessage", Qt::QueuedConnection, Q_ARG(QString, QString("Scan complete. Files: %1").arg(fileCount)));
                     QMetaObject::invokeMethod(this, "onUpdateProgress", Qt::QueuedConnection, Q_ARG(int, 100));
                 } catch (const std::exception& e) {
-                    qWarning("The scan stopped: %s", e.what());
+                    qWarning("The scan stopped: %s", StringUtils::printable(e.what()).c_str());
                 }
                 QMetaObject::invokeMethod(
                     this,
