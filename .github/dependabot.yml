@@ -1,0 +1,16 @@
+# Dependabot only reads the lines with "uses:". The images and the versions that a workflow gives to a command are raised
+# by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Time for others to notice if a new version is malicious
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
