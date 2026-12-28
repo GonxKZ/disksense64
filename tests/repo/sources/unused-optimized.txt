@@ -1,9 +1,0 @@
-core/gfx/ui_optimized.*
-core/index/lsm_optimized.*
-libs/chash/blake3_optimized.*
-libs/phash/phash_optimized.*
-libs/utils/file_utils.*
-platform/fs
-platform/io
-platform/platformmanager.*
-tests/unit/test_file_utils.cpp
