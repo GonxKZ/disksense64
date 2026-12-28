@@ -1,18 +1,16 @@
 #ifndef CORE_SAFETY_SAFETY_H
 #define CORE_SAFETY_SAFETY_H
 
-#include <atomic>
-
-// Global safety helpers to guarantee non-destructive behavior by default.
-// Deletions are DISABLED unless explicitly allowed via environment variable
-// DISKSENSE_ALLOW_DELETE=1 (intended for developers/testing only).
+// The safety mode. It is on unless somebody turns it off, and while it is on nothing is deleted for good.
+// docs/decisiones/0003-modo-seguro-por-defecto.md says why.
 
 namespace safety {
 
-// Returns true if permanent deletions are allowed. Defaults to false.
+// Whether files can be deleted for good. Only DISKSENSE_ALLOW_DELETE with 1, yes or true allows it, in upper or lower
+// case. Any other text does not, and neither does a missing variable. It is read each time.
 bool deletion_allowed();
 
-// Returns true if quarantine should be preferred over deleting.
+// Whether files have to be kept in a quarantine instead of deleting them: the opposite of the function above.
 bool prefer_quarantine();
 
 } // namespace safety
