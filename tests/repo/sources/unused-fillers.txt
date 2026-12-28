@@ -1,0 +1,10 @@
+core/engine
+core/gfx/gfx.cpp
+core/ops/ops.cpp
+core/regcom
+core/rules
+core/scan/scan.cpp
+core/usn
+core/vss
+platform/fswin
+platform/util/util.cpp
