@@ -794,7 +794,7 @@ void MainWindow::setupDeduplicationTab() {
     m_dedupeSimulateRadio = new QRadioButton("Simulate (Show potential savings)");
     m_dedupeHardlinkRadio = new QRadioButton("Hardlink (Create filesystem hardlinks)");
     m_dedupeMoveRadio = new QRadioButton("Move to Recycle Bin (Safe removal)");
-    m_dedupeDeleteRadio = new QRadioButton("Delete (Permanent removal)");
+    m_dedupeDeleteRadio = new QRadioButton("Delete (Permanent removal)", actionGroup);
     m_dedupeSimulateRadio->setChecked(true);
     actionLayout->addWidget(m_dedupeSimulateRadio);
     actionLayout->addWidget(m_dedupeHardlinkRadio);
@@ -971,7 +971,7 @@ void MainWindow::setupResidueTab() {
     
     QRadioButton* simulateRadio = new QRadioButton("Simulate (Show potential cleanup)");
     QRadioButton* moveRadio = new QRadioButton("Move to Quarantine (Safe)");
-    QRadioButton* deleteRadio = new QRadioButton("Delete (Permanent removal)");
+    QRadioButton* deleteRadio = new QRadioButton("Delete (Permanent removal)", actionGroup);
     simulateRadio->setChecked(true);
     
     actionLayout->addWidget(simulateRadio);
