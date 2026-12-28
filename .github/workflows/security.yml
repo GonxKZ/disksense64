@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# When bash is asked for by its name, GitHub adds pipefail: a step also fails if the first program of a pipe does
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Each step runs although another one fails, to see everything that there is to fix
   checks:
