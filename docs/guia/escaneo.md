@@ -8,7 +8,7 @@ En la consola se lanza con `DiskSense.Cli scan CARPETA`, que al acabar dice cuá
 
 ## Qué falta
 
-- Entra siempre en las carpetas enlazadas. Lo que cuelga de un enlace se cuenta dos veces, y un enlace que apunta a su propia carpeta la recorre cuarenta veces.
+- Entra siempre en las carpetas enlazadas. Lo que cuelga de un enlace se cuenta dos veces. Con un enlace que apunta a su propia carpeta la recorre cuarenta veces, y con dos no termina nunca.
 - Si no puede consultar un archivo, deja sin mirar el resto de su carpeta.
 - Una carpeta que no existe termina con «Processed 0 files» y sin error, igual que una vacía.
 - El espacio que ocupa cada archivo en el disco es una estimación: redondea su tamaño a 4 KiB.
