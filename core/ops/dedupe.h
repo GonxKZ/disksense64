@@ -59,7 +59,7 @@ public:
     std::vector<FileEntry> computeHashesForTesting(const std::vector<FileEntry>& candidates) const { return computeFullHashes(candidates); }
 
 private:
-    LSMIndex& m_index;
+    [[maybe_unused]] LSMIndex& m_index; // groupBySize() does not read it yet
     DedupeStats m_stats;
     
     // Group files by size
@@ -74,21 +74,8 @@ private:
     // Group files by hash
     std::map<std::string, std::vector<FileEntry>> groupByHash(const std::vector<FileEntry>& files) const;
     
-    // Create hardlinks for duplicates
-    bool createHardlinks(const std::vector<FileEntry>& group);
-    
     // Move files to recycle bin
     bool moveToRecycleBin(const std::vector<FileEntry>& files);
-    
-    // Delete files
-    bool deleteFiles(const std::vector<FileEntry>& files);
-    
-    // Check if files are on the same volume
-    bool areOnSameVolume(const std::vector<FileEntry>& files) const;
-    
-    // Generate undo information
-    void generateUndoInfo(const std::vector<FileEntry>& originalFiles, 
-                         const std::vector<FileEntry>& newFiles);
 };
 
 #endif // CORE_OPS_DEDUPE_H

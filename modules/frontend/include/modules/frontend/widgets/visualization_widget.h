@@ -17,6 +17,7 @@
 #include "core/gfx/treemap.h"
 #include "core/gfx/3dtreemap.h"
 #include "core/gfx/charts.h"
+#include "modules/frontend/widgets/chart_widget.h"
 
 class QResizeEvent;
 class QWheelEvent;
@@ -190,39 +191,10 @@ private:
     QTimer* m_animationTimer;
 };
 
-class ChartWidget : public QWidget {
-    Q_OBJECT
-
-public:
-    explicit ChartWidget(ChartFactory::ChartType chartType, QWidget* parent = nullptr);
-    ~ChartWidget() override;
-
-    void setChartData(const ChartData& data);
-    void clear();
-
-    void setChartType(ChartFactory::ChartType type);
-    ChartFactory::ChartType chartType() const;
-
-protected:
-    void paintEvent(QPaintEvent* event) override;
-    void mousePressEvent(QMouseEvent* event) override;
-    void mouseMoveEvent(QMouseEvent* event) override;
-    void leaveEvent(QEvent* event) override;
-
-private:
-    void renderChart(QPainter* painter);
-    void updateChart();
-
-    std::unique_ptr<Chart> m_chart;
-    ChartFactory::ChartType m_chartType;
-    int m_hoveredIndex;
-};
-
 } // namespace modules::frontend::widgets
 
 using modules::frontend::widgets::VisualizationWidget;
 using modules::frontend::widgets::TreemapWidget2D;
 using modules::frontend::widgets::TreemapWidget3D;
-using modules::frontend::widgets::ChartWidget;
 
 #endif // MODULES_FRONTEND_WIDGETS_VISUALIZATION_WIDGET_H

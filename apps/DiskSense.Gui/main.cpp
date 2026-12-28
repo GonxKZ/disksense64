@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QCommandLineParser>
 #include "ui/mainwindow.h"
 #include "platform/i18n.h"
 #include "ui/onboardingdialog.h"
@@ -10,8 +11,13 @@ int main(int argc, char *argv[])
     
     // Set application properties
     app.setApplicationName("DiskSense64");
-    app.setApplicationVersion("1.0");
+    app.setApplicationVersion(DISKSENSE_VERSION);
     app.setOrganizationName("DiskSense");
+    
+    QCommandLineParser parser;
+    parser.addHelpOption();
+    parser.addVersionOption();
+    parser.process(app);
     
     // Lightweight modern dark theme
     QString qss = R"(

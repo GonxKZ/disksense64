@@ -126,7 +126,7 @@ bool secure_delete_file(const std::string& path, const SecureDeleteOptions& opts
     if (!ok) { if (error) *error = "overwrite failed"; return false; }
     // Truncate then unlink
     int fd2 = open(path.c_str(), O_WRONLY);
-    if (fd2 >= 0) { ftruncate(fd2, 0); fsync(fd2); close(fd2); }
+    if (fd2 >= 0) { if (ftruncate(fd2, 0) == 0) fsync(fd2); close(fd2); }
     if (unlink(path.c_str()) != 0) { if (error) *error = std::string("unlink failed: ") + strerror(errno); return false; }
     return true;
 #endif

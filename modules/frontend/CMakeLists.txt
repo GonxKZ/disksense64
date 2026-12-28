@@ -1,31 +1,19 @@
-# Frontend module now exposes concrete widgets while keeping headers stable.
+set(CMAKE_AUTOMOC ON)
 
-add_library(modules_frontend_widgets
-    widgets/treemap_widget.cpp
-    include/modules/frontend/widgets/treemap_widget.h
-    widgets/results_display.cpp
-    include/modules/frontend/widgets/results_display.h
-    widgets/visualization_widget.cpp
-    include/modules/frontend/widgets/visualization_widget.h
-    widgets/sunburst_widget.cpp
-    include/modules/frontend/widgets/sunburst_widget.h
-    services/service_registry.cpp
+add_library(modules_frontend STATIC
     include/modules/frontend/services/service_registry.h
+    include/modules/frontend/widgets/chart_widget.h
+    include/modules/frontend/widgets/results_display.h
+    include/modules/frontend/widgets/sunburst_widget.h
+    include/modules/frontend/widgets/treemap_widget.h
+    services/service_registry.cpp
+    widgets/chart_widget.cpp
+    widgets/results_display.cpp
+    widgets/sunburst_widget.cpp
+    widgets/treemap_widget.cpp
 )
-
-target_include_directories(modules_frontend_widgets
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
+target_include_directories(modules_frontend PUBLIC include)
+target_link_libraries(modules_frontend
+    PUBLIC core_gfx Qt6::Widgets
+    PRIVATE lib_utils
 )
-
-target_link_libraries(modules_frontend_widgets
-    PUBLIC
-        Qt6::Widgets
-        Qt6::Gui
-        Qt6::OpenGL
-        Qt6::OpenGLWidgets
-        modules::analytics
-)
-
-add_library(modules::frontend_components ALIAS modules_frontend_widgets)

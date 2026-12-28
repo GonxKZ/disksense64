@@ -23,16 +23,6 @@ static char* strdup_safe(const char* str) {
     return dup;
 }
 
-// Helper function to duplicate memory
-static void* memdup(const void* src, size_t size) {
-    if (!src || size == 0) return NULL;
-    void* dst = malloc(size);
-    if (dst) {
-        memcpy(dst, src, size);
-    }
-    return dst;
-}
-
 void yara_result_init(yara_result_t* result) {
     if (result) {
         result->matches = NULL;

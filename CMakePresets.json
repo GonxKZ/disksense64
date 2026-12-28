@@ -1,0 +1,82 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "cli",
+      "displayName": "Console, without Qt",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ENABLE_GUI": "OFF"
+      }
+    },
+    {
+      "name": "gui",
+      "displayName": "Console and window",
+      "inherits": "cli",
+      "cacheVariables": { "ENABLE_GUI": "ON" }
+    },
+    {
+      "name": "asan",
+      "displayName": "Both programs with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "gui",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ENABLE_SANITIZERS": "address"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "Console with ThreadSanitizer",
+      "description": "Without the window: the Qt of the distribution is not built with ThreadSanitizer and gives false reports",
+      "inherits": "cli",
+      "cacheVariables": { "ENABLE_SANITIZERS": "thread" }
+    },
+    {
+      "name": "coverage",
+      "displayName": "Both programs with gcov counters",
+      "inherits": "gui",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_FLAGS": "--coverage",
+        "CMAKE_CXX_FLAGS": "--coverage"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Both programs, as they are distributed",
+      "inherits": "gui",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "windows",
+      "displayName": "Console and tests for Windows, from Linux with MinGW-w64",
+      "inherits": "cli",
+      "toolchainFile": "${sourceDir}/cmake/mingw64.cmake"
+    }
+  ],
+  "buildPresets": [
+    { "name": "cli", "configurePreset": "cli" },
+    { "name": "gui", "configurePreset": "gui" },
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "coverage", "configurePreset": "coverage" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "windows", "configurePreset": "windows" }
+  ],
+  "testPresets": [
+    {
+      "name": "cli",
+      "configurePreset": "cli",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "gui", "inherits": "cli", "configurePreset": "gui" },
+    { "name": "asan", "inherits": "cli", "configurePreset": "asan" },
+    { "name": "tsan", "inherits": "cli", "configurePreset": "tsan" },
+    { "name": "coverage", "inherits": "cli", "configurePreset": "coverage" },
+    { "name": "release", "inherits": "cli", "configurePreset": "release" }
+  ]
+}

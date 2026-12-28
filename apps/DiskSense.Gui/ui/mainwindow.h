@@ -9,7 +9,7 @@
 #include "core/ops/cleanup.h"
 #include "modules/frontend/widgets/treemap_widget.h"
 #include "modules/frontend/widgets/results_display.h"
-#include "modules/frontend/widgets/visualization_widget.h"
+#include "modules/frontend/widgets/chart_widget.h"
 #include "modules/frontend/widgets/sunburst_widget.h"
 #include "modules/frontend/services/service_registry.h"
 

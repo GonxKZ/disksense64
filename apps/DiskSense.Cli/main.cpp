@@ -14,7 +14,7 @@
 
 void printUsage(const char* programName) {
     std::cout << "DiskSense64 - Cross-Platform Disk Analysis Suite" << std::endl;
-    std::cout << "Version: 1.0.0" << std::endl;
+    std::cout << "Version: " DISKSENSE_VERSION << std::endl;
     std::cout << std::endl;
     std::cout << "Usage: " << programName << " <command> [options] <directory>" << std::endl;
     std::cout << std::endl;
@@ -60,6 +60,11 @@ std::string getIndexPath(const std::string& directory) {
 }
 
 int main(int argc, char* argv[]) {
+    if (argc == 2 && std::string(argv[1]) == "--version") {
+        std::cout << "DiskSense64 " DISKSENSE_VERSION << std::endl;
+        return 0;
+    }
+
     if (argc < 3) {
         printUsage(argv[0]);
         return 1;

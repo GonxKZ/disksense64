@@ -161,13 +161,6 @@ void PieChart::calculateSlices() {
         return;
     }
     
-    // Calculate center and radius
-    QPointF center(m_bounds.center());
-    double radius = qMin(m_bounds.width(), m_bounds.height()) * 0.4;
-    
-    // Adjust for hole size
-    double innerRadius = radius * m_holeSize;
-    
     // Calculate slices
     double currentAngle = 0.0;
     for (int i = 0; i < m_data.count(); ++i) {
