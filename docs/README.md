@@ -1,3 +1,5 @@
+This document does not describe the current program. The [README](../README.md) and the [guides](guia/) do, in Spanish.
+
 # DiskSense64 - Cross-Platform Disk Analysis Suite
 
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen)](https://github.com/yourusername/disksense64)

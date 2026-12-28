@@ -1,3 +1,5 @@
+This document does not describe the current program. The [README](README.md) and the [guides](docs/guia/) do, in Spanish.
+
 # Digital Forensics Analysis Toolkit - Implementation Summary
 
 ## Overview

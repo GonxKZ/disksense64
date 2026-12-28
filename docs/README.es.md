@@ -1,3 +1,5 @@
+Este documento no describe el programa actual. Para eso están el [README](../README.md) y las [guías](guia/).
+
 # DiskSense64 - Suite de Análisis de Disco Multiplataforma
 
 [![Estado de Construcción](https://img.shields.io/badge/construcción-exitosa-brightgreen)](https://github.com/tunombre/disksense64)
