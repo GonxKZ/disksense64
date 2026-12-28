@@ -1,3 +1,5 @@
+Este documento no describe el programa actual. Para eso están el [README](../README.md) y las [guías](guia/).
+
 # TODOs: Build, CI y Mejoras Técnicas
 
 Estado 2025-09-05
