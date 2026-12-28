@@ -1,49 +1,50 @@
 #include "lsm_index.h"
 
-LSMIndex::LSMIndex(const std::string& /*folder*/) {}
+#include <iostream>
 
-void LSMIndex::put(const FileEntry& entry) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_byPath.insert_or_assign(entry.fullPath, entry);
+static void report(const IndexError& error) {
+    if (error)
+        std::cerr << error.reason << std::endl;
+}
+
+IndexError LSMIndex::flush() {
+    IndexError error = FileIndex::flush();
+    report(error);
+    return error;
 }
 
 void LSMIndex::remove(VolumeId volumeId, FileId fileId) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    std::erase_if(m_byPath,
-                  [&](const auto& item) { return item.second.volumeId == volumeId && item.second.fileId == fileId; });
-}
-
-void LSMIndex::removePath(const std::string& path) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_byPath.erase(path);
+    // With hard links, several paths have the same number
+    for (const FileEntry& entry : read({})) {
+        if (entry.volumeId == volumeId && entry.fileId == fileId)
+            removePath(entry.fullPath);
+    }
 }
 
 std::optional<FileEntry> LSMIndex::get(VolumeId volumeId, FileId fileId) const {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (const auto& [path, entry] : m_byPath) {
+    std::optional<FileEntry> found;
+    report(find({}, [&](const FileEntry& entry) {
         if (entry.volumeId == volumeId && entry.fileId == fileId)
-            return entry;
-    }
-    return std::nullopt;
+            found = entry;
+        return !found;
+    }));
+    return found;
 }
 
 std::vector<FileEntry> LSMIndex::getBySize(uint64_t size) const {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    std::vector<FileEntry> entries;
-    for (const auto& [path, entry] : m_byPath) {
-        if (entry.sizeLogical == size)
-            entries.push_back(entry);
-    }
-    return entries;
+    FileQuery query;
+    query.minSize = size;
+    query.maxSize = size;
+    return read(query);
 }
 
-std::vector<FileEntry> LSMIndex::all() const {
-    std::lock_guard<std::mutex> lock(m_mutex);
+std::vector<FileEntry> LSMIndex::all() const { return read({}); }
+
+std::vector<FileEntry> LSMIndex::read(const FileQuery& query) const {
     std::vector<FileEntry> entries;
-    entries.reserve(m_byPath.size());
-    for (const auto& [path, entry] : m_byPath)
+    report(find(query, [&](const FileEntry& entry) {
         entries.push_back(entry);
+        return true;
+    }));
     return entries;
 }
-
-void LSMIndex::flush() {}
