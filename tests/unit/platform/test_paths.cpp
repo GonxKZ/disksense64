@@ -25,6 +25,16 @@ TEST_CASE("without XDG_DATA_HOME, or if it is not absolute, it goes to the home 
 
 #endif
 
+TEST_CASE("a path goes to text and comes back, whatever its name has") {
+    const std::string text = "folder/Canción de cuña 漢字.txt";
+    CHECK(platform::path_to_utf8(platform::path_from_utf8(text)) == text);
+    CHECK(platform::path_from_utf8(text).filename().native().size() == (sizeof(wchar_t) == 2 ? 22U : 28U));
+#ifndef _WIN32
+    // Linux admits any bytes
+    CHECK(platform::path_to_utf8(platform::path_from_utf8("a\xff\nb")) == "a\xff\nb");
+#endif
+}
+
 TEST_CASE("it never depends on the folder where the program starts") {
     unsetVariable("XDG_DATA_HOME");
     unsetVariable("HOME");

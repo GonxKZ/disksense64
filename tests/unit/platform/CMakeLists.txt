@@ -1,2 +1,6 @@
 disksense_add_test(test_trash SOURCES test_trash.cpp LIBRARIES platform_util)
 disksense_add_test(test_paths SOURCES test_paths.cpp LIBRARIES platform_util doctest_main test_support)
+disksense_add_test(test_files SOURCES test_files.cpp LIBRARIES platform_util doctest_main test_support)
+if(NOT WIN32)
+    disksense_add_test(test_files_linux SOURCES test_files_linux.cpp LIBRARIES platform_util doctest_main test_support)
+endif()

@@ -2,6 +2,7 @@
 #define PLATFORM_UTIL_PATHS_H
 
 #include <filesystem>
+#include <string>
 
 namespace platform {
 
@@ -9,6 +10,10 @@ namespace platform {
 // otherwise, or DiskSense64 in the local application data of Windows. It does not create the folder. The path is
 // empty when the system does not say where the home of the person is.
 std::filesystem::path data_folder();
+
+// The paths that go in a std::string: the bytes of the system in Linux and UTF-8 in Windows.
+std::string path_to_utf8(const std::filesystem::path& path);
+std::filesystem::path path_from_utf8(const std::string& text);
 
 } // namespace platform
 

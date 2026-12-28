@@ -23,6 +23,13 @@ std::filesystem::path data_folder() {
     return folder;
 }
 
+std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string text = path.u8string();
+    return {text.begin(), text.end()};
+}
+
+std::filesystem::path path_from_utf8(const std::string& text) { return std::u8string(text.begin(), text.end()); }
+
 #else
 
 static std::filesystem::path home_folder() {
@@ -39,6 +46,10 @@ std::filesystem::path data_folder() {
     const std::filesystem::path home = home_folder();
     return home.is_absolute() ? home / ".local/share/disksense64" : std::filesystem::path();
 }
+
+std::string path_to_utf8(const std::filesystem::path& path) { return path.string(); }
+
+std::filesystem::path path_from_utf8(const std::string& text) { return text; }
 
 #endif
 
