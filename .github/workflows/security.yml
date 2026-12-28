@@ -51,6 +51,9 @@ jobs:
     permissions:
       contents: read
       security-events: write # to publish what it finds
+    env:
+      # In a pull request it only reads the lines that change. The rest would fail in the main branch, after merging
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
