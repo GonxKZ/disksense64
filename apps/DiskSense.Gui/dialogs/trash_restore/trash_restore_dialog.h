@@ -1,5 +1,5 @@
-#ifndef UI_TRASHRESTOREDIALOG_H
-#define UI_TRASHRESTOREDIALOG_H
+#ifndef TRASH_RESTORE_TRASH_RESTORE_DIALOG_H
+#define TRASH_RESTORE_TRASH_RESTORE_DIALOG_H
 
 #include <QDialog>
 #include <QTableWidget>
@@ -23,5 +23,5 @@ private:
     std::vector<platform::TrashEntry> m_entries;
 };
 
-#endif // UI_TRASHRESTOREDIALOG_H
+#endif // TRASH_RESTORE_TRASH_RESTORE_DIALOG_H
 

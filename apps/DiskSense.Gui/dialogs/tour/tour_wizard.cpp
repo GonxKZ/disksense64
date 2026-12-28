@@ -1,4 +1,4 @@
-#include "tourwizard.h"
+#include "tour_wizard.h"
 #include <QWizardPage>
 #include <QLabel>
 #include <QVBoxLayout>

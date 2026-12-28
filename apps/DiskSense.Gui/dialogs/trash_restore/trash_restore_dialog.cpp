@@ -1,4 +1,4 @@
-#include "trashrestoredialog.h"
+#include "trash_restore_dialog.h"
 #include <QHeaderView>
 #include <QMessageBox>
 

@@ -1,5 +1,5 @@
-#ifndef UI_MAINWINDOW_H
-#define UI_MAINWINDOW_H
+#ifndef WINDOW_MAINWINDOW_H
+#define WINDOW_MAINWINDOW_H
 
 #include <QMainWindow>
 #include <QTabWidget>
@@ -183,4 +183,4 @@ private:
     CleanupReport m_lastCleanupReport;
 };
 
-#endif // UI_MAINWINDOW_H
+#endif // WINDOW_MAINWINDOW_H

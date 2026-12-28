@@ -1,6 +1,6 @@
 #include "mainwindow.h"
-#include "ui/dashboardtab.h"
-#include "ui/settingsdialog.h"
+#include "tabs/dashboard/dashboard_tab.h"
+#include "dialogs/settings/settings_dialog.h"
 #include <QApplication>
 #include <QMenuBar>
 #include <QMenu>
@@ -54,8 +54,8 @@
 #include "integrations/yara_bridge.h"
 #include "platform/util/paths.h"
 #include <QProcess>
-#include "ui/tourwizard.h"
-#include "ui/trashrestoredialog.h"
+#include "dialogs/tour/tour_wizard.h"
+#include "dialogs/trash_restore/trash_restore_dialog.h"
 
 using modules::frontend::services::AutomationController;
 using modules::frontend::services::ReportLauncher;

@@ -2,7 +2,7 @@
 
 #include <QApplication>
 
-#include "ui/mainwindow.h"
+#include "window/mainwindow.h"
 
 TEST_CASE("nothing of the window is left when it closes") {
     {

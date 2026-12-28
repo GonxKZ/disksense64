@@ -1,5 +1,5 @@
-#ifndef UI_ONBOARDINGDIALOG_H
-#define UI_ONBOARDINGDIALOG_H
+#ifndef WELCOME_WELCOME_DIALOG_H
+#define WELCOME_WELCOME_DIALOG_H
 
 #include <QDialog>
 #include <QVBoxLayout>
@@ -10,11 +10,11 @@
 #include <QPushButton>
 #include <QSettings>
 
-class OnboardingDialog : public QDialog {
+class WelcomeDialog : public QDialog {
     Q_OBJECT
 public:
-    explicit OnboardingDialog(QWidget* parent=nullptr);
-    ~OnboardingDialog() override;
+    explicit WelcomeDialog(QWidget* parent=nullptr);
+    ~WelcomeDialog() override;
 
 signals:
     void startScanRequested(const QString& path);
@@ -34,5 +34,5 @@ private:
     QPushButton* m_cancelButton;
 };
 
-#endif // UI_ONBOARDINGDIALOG_H
+#endif // WELCOME_WELCOME_DIALOG_H
 

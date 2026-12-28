@@ -1,5 +1,5 @@
-#ifndef UI_TOURWIZARD_H
-#define UI_TOURWIZARD_H
+#ifndef TOUR_TOUR_WIZARD_H
+#define TOUR_TOUR_WIZARD_H
 
 #include <QWizard>
 
@@ -9,5 +9,5 @@ public:
     explicit TourWizard(QWidget* parent=nullptr);
 };
 
-#endif // UI_TOURWIZARD_H
+#endif // TOUR_TOUR_WIZARD_H
 

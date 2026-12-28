@@ -1,9 +1,9 @@
 #include <QApplication>
 #include <QCommandLineParser>
-#include "ui/mainwindow.h"
+#include "window/mainwindow.h"
 #include "platform/i18n.h"
 #include "theme/theme.h"
-#include "ui/onboardingdialog.h"
+#include "dialogs/welcome/welcome_dialog.h"
 #include <QSettings>
 
 int main(int argc, char *argv[])
@@ -32,8 +32,8 @@ int main(int argc, char *argv[])
     bool showOnboarding = s.value("onboarding/showOnStartup", true).toBool();
     bool completed = s.value("onboarding/completed", false).toBool();
     if (showOnboarding || !completed) {
-        OnboardingDialog wizard(&window);
-        QObject::connect(&wizard, &OnboardingDialog::startScanRequested, &window, &MainWindow::onDashboardScanRequested);
+        WelcomeDialog wizard(&window);
+        QObject::connect(&wizard, &WelcomeDialog::startScanRequested, &window, &MainWindow::onDashboardScanRequested);
         wizard.exec();
     }
 

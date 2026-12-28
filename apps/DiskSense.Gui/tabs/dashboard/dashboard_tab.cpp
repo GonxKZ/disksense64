@@ -1,4 +1,4 @@
-#include "dashboardtab.h"
+#include "dashboard_tab.h"
 #include <QApplication>
 
 #include <QSysInfo>

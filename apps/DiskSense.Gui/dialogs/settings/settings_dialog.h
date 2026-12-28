@@ -1,5 +1,5 @@
-#ifndef UI_SETTINGSDIALOG_H
-#define UI_SETTINGSDIALOG_H
+#ifndef SETTINGS_SETTINGS_DIALOG_H
+#define SETTINGS_SETTINGS_DIALOG_H
 
 #include <QDialog>
 #include <QVBoxLayout>
@@ -122,4 +122,4 @@ private:
     QSettings* m_settings;
 };
 
-#endif // UI_SETTINGSDIALOG_H
+#endif // SETTINGS_SETTINGS_DIALOG_H

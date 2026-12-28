@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES trash_restore_dialog.cpp LIBRARIES platform_util)

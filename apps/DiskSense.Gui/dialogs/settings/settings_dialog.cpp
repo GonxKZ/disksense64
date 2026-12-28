@@ -1,4 +1,4 @@
-#include "settingsdialog.h"
+#include "settings_dialog.h"
 #include <QApplication>
 #include "platform/i18n.h"
 #include <QScreen>

@@ -6,7 +6,7 @@
 #include <QAction>
 #include <QPushButton>
 
-#include "ui/mainwindow.h"
+#include "window/mainwindow.h"
 
 namespace test_support {
 

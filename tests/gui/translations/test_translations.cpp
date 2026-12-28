@@ -3,13 +3,13 @@
 #include <QCoreApplication>
 
 #include "platform/i18n.h"
-#include "ui/onboardingdialog.h"
+#include "dialogs/welcome/welcome_dialog.h"
 
 TEST_CASE("choosing English translates the welcome window") {
     I18nManager languages;
     REQUIRE(languages.loadLanguage("en"));
 
-    CHECK(OnboardingDialog().windowTitle() == "Welcome to DiskSense64");
+    CHECK(WelcomeDialog().windowTitle() == "Welcome to DiskSense64");
 }
 
 TEST_CASE("choosing Spanish loads the Spanish texts") {
@@ -17,5 +17,5 @@ TEST_CASE("choosing Spanish loads the Spanish texts") {
     REQUIRE(languages.loadLanguage("es"));
 
     CHECK(QCoreApplication::translate("MainWindow", "Guided Tour...") == "Tour guiado...");
-    CHECK(OnboardingDialog().windowTitle() == "Bienvenido a DiskSense64");
+    CHECK(WelcomeDialog().windowTitle() == "Bienvenido a DiskSense64");
 }

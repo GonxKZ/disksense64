@@ -1,11 +1,11 @@
-#include "onboardingdialog.h"
+#include "welcome_dialog.h"
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QSpacerItem>
 #include <QDir>
 #include "core/safety/safety.h"
 
-OnboardingDialog::OnboardingDialog(QWidget* parent)
+WelcomeDialog::WelcomeDialog(QWidget* parent)
     : QDialog(parent)
     , m_pathEdit(new QLineEdit())
     , m_showOnStartupCheck(new QCheckBox(tr("Mostrar este asistente al inicio")))
@@ -57,9 +57,9 @@ OnboardingDialog::OnboardingDialog(QWidget* parent)
     btns->addWidget(m_cancelButton);
     main->addLayout(btns);
 
-    connect(browse, &QPushButton::clicked, this, &OnboardingDialog::onBrowse);
+    connect(browse, &QPushButton::clicked, this, &WelcomeDialog::onBrowse);
     connect(m_cancelButton, &QPushButton::clicked, this, &QDialog::reject);
-    connect(m_startButton, &QPushButton::clicked, this, &OnboardingDialog::onAccept);
+    connect(m_startButton, &QPushButton::clicked, this, &WelcomeDialog::onAccept);
 
     loadSettings();
 
@@ -71,9 +71,9 @@ OnboardingDialog::OnboardingDialog(QWidget* parent)
     setTabOrder(m_startButton, m_cancelButton);
 }
 
-OnboardingDialog::~OnboardingDialog() {}
+WelcomeDialog::~WelcomeDialog() {}
 
-void OnboardingDialog::loadSettings() {
+void WelcomeDialog::loadSettings() {
     QSettings s;
     QString defPath = s.value("ui/defaultPath", QDir::homePath()).toString();
     m_pathEdit->setText(defPath);
@@ -81,7 +81,7 @@ void OnboardingDialog::loadSettings() {
     m_showOnStartupCheck->setChecked(show);
 }
 
-void OnboardingDialog::saveSettings() {
+void WelcomeDialog::saveSettings() {
     QSettings s;
     s.setValue("ui/defaultPath", m_pathEdit->text());
     s.setValue("onboarding/showOnStartup", m_showOnStartupCheck->isChecked());
@@ -89,12 +89,12 @@ void OnboardingDialog::saveSettings() {
     s.setValue("onboarding/completed", !m_showOnStartupCheck->isChecked());
 }
 
-void OnboardingDialog::onBrowse() {
+void WelcomeDialog::onBrowse() {
     QString dir = QFileDialog::getExistingDirectory(this, tr("Selecciona carpeta"), m_pathEdit->text());
     if (!dir.isEmpty()) m_pathEdit->setText(dir);
 }
 
-void OnboardingDialog::onAccept() {
+void WelcomeDialog::onAccept() {
     saveSettings();
     emit startScanRequested(m_pathEdit->text());
     accept();

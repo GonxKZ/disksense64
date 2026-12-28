@@ -1,5 +1,5 @@
-#ifndef UI_DASHBOARDTAB_H
-#define UI_DASHBOARDTAB_H
+#ifndef DASHBOARD_DASHBOARD_TAB_H
+#define DASHBOARD_DASHBOARD_TAB_H
 
 #include <QWidget>
 #include <QVBoxLayout>
@@ -117,4 +117,4 @@ private:
     void setupUI();
 };
 
-#endif // UI_DASHBOARDTAB_H
+#endif // DASHBOARD_DASHBOARD_TAB_H

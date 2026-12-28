@@ -2,7 +2,7 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es_ES">
   <context>
-    <name>OnboardingDialog</name>
+    <name>WelcomeDialog</name>
     <message>
       <source>Bienvenido a DiskSense64</source>
       <translation>Bienvenido a DiskSense64</translation>
