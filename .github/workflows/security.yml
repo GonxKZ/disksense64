@@ -47,7 +47,7 @@ jobs:
   codeql:
     name: CodeQL
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write # to publish what it finds
