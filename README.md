@@ -31,8 +31,19 @@ ctest --preset gui
 
 ## Usar
 
+Hay un ejemplo por orden, y `--help` detrás de cualquiera enseña sus opciones. La que no está terminada, o está apagada porque puede perder archivos, lo dice y acaba con un error.
+
 ```sh
-build/cli/bin/DiskSense.Cli scan ~/Descargas
+build/cli/bin/DiskSense.Cli scan ~/Descargas          # cuántos archivos hay y cuánto ocupan
+build/cli/bin/DiskSense.Cli cleanup ~/Descargas       # temporales, registros y carpetas vacías
+build/cli/bin/DiskSense.Cli export csv archivos.csv   # lo escaneado, para una hoja de cálculo
+build/cli/bin/DiskSense.Cli dedupe ~/Descargas        # archivos repetidos
+build/cli/bin/DiskSense.Cli secure-delete carta.txt   # borrado seguro
+```
+
+La ventana se abre así:
+
+```sh
 build/gui/bin/DiskSense.Gui
 ```
 
