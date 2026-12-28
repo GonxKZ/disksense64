@@ -1,0 +1,1 @@
+disksense_add_test(test_duplicates SOURCES test_duplicates.cpp LIBRARIES gui_support)

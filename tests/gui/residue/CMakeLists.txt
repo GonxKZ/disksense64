@@ -1,0 +1,1 @@
+disksense_add_test(test_residue SOURCES test_residue.cpp LIBRARIES gui_support)

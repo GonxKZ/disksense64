@@ -1,0 +1,1 @@
+disksense_add_test(test_trash_restore SOURCES test_trash_restore.cpp LIBRARIES gui_support platform_util)

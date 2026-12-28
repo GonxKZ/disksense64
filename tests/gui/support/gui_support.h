@@ -14,6 +14,12 @@ namespace test_support {
 QAction* menuEntry(MainWindow& window, const QString& text);
 QPushButton* button(MainWindow& window, const QString& text);
 
+// What a person reads with the mouse over the menu entry. Empty if its menu does not show it.
+std::string hint(const QAction& entry);
+
+// Everything that the panels of results of all the tabs say
+std::string results(MainWindow& window);
+
 // Types this path in the next file dialog that opens, and accepts it.
 void answerFileDialog(const std::filesystem::path& path);
 

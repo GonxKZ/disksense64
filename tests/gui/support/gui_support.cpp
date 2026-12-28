@@ -5,7 +5,9 @@
 #include <QApplication>
 #include <QFileDialog>
 #include <QLineEdit>
+#include <QMenu>
 #include <QTest>
+#include <QTextEdit>
 #include <QTimer>
 
 namespace test_support {
@@ -22,6 +24,22 @@ template <typename T> static T* withText(MainWindow& window, const QString& text
 QAction* menuEntry(MainWindow& window, const QString& text) { return withText<QAction>(window, text); }
 
 QPushButton* button(MainWindow& window, const QString& text) { return withText<QPushButton>(window, text); }
+
+std::string hint(const QAction& entry) {
+    for (const QObject* place : entry.associatedObjects()) {
+        const auto* menu = qobject_cast<const QMenu*>(place);
+        if (menu && menu->toolTipsVisible())
+            return entry.toolTip().toStdString();
+    }
+    return "";
+}
+
+std::string results(MainWindow& window) {
+    QString text;
+    for (const auto* panel : window.findChildren<ResultsDisplay*>())
+        text += panel->findChild<QTextEdit*>()->toPlainText();
+    return text.toStdString();
+}
 
 void answerFileDialog(const std::filesystem::path& path) {
     auto* timer = new QTimer(qApp);

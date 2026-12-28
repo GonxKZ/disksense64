@@ -1,0 +1,1 @@
+disksense_add_test(test_cli_secure_delete SOURCES test_cli_secure_delete.cpp LIBRARIES cli_support)

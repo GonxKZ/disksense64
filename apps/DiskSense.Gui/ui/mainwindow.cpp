@@ -160,6 +160,13 @@ static QString dataFile(const std::string& name) {
     return folder.empty() ? QString() : QString::fromUtf8((folder / name).u8string().c_str());
 }
 
+// Leaves a button or a menu entry in sight but off, because it can overwrite or lose files that nobody chose
+template <typename Control> static void turnOff(Control* control, const QString& guide) {
+    const QString reason = "Off in this version: it can overwrite or lose files that you did not choose. ";
+    control->setEnabled(false);
+    control->setToolTip(reason + "See docs/guia/" + guide);
+}
+
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
     , m_tabWidget(nullptr)
@@ -582,7 +589,9 @@ void MainWindow::setupUI() {
     connect(exitAction, &QAction::triggered, this, &QApplication::quit);
 
     m_toolsMenu = menuBar->addMenu("&Tools");
+    m_toolsMenu->setToolTipsVisible(true);
     QAction* secureDeleteAction = m_toolsMenu->addAction("Secure Delete File...");
+    turnOff(secureDeleteAction, "limpieza.md");
     connect(secureDeleteAction, &QAction::triggered, [this]() {
         if (!safety::deletion_allowed()) {
             QMessageBox::warning(this, tr("Secure Delete"), tr("Blocked by Safety Mode. Enable DISKSENSE_ALLOW_DELETE=1 for development."));
@@ -602,6 +611,7 @@ void MainWindow::setupUI() {
     });
 
     QAction* restoreTrashAction = m_toolsMenu->addAction("Restore from Trash...");
+    turnOff(restoreTrashAction, "limpieza.md");
     connect(restoreTrashAction, &QAction::triggered, [this]() {
         TrashRestoreDialog dlg(this);
         dlg.exec();
@@ -804,6 +814,7 @@ void MainWindow::setupDeduplicationTab() {
     QPushButton* scanButton = new QPushButton("Start Scan");
     QPushButton* dupesButton = new QPushButton("Find Duplicates");
     QPushButton* applyDupesButton = new QPushButton("Apply Action");
+    turnOff(applyDupesButton, "duplicados.md");
     QPushButton* cancelButton = new QPushButton("Cancel");
     buttonLayout->addStretch();
     buttonLayout->addWidget(scanButton);
@@ -976,6 +987,8 @@ void MainWindow::setupResidueTab() {
     QPushButton* scanButton = new QPushButton("Analyze");
     QPushButton* applyButton = new QPushButton("Apply Cleanup");
     QPushButton* undoButton = new QPushButton("Undo Cleanup...");
+    turnOff(applyButton, "limpieza.md");
+    turnOff(undoButton, "limpieza.md");
     QPushButton* cancelButton = new QPushButton("Cancel");
     buttonLayout->addStretch();
     buttonLayout->addWidget(scanButton);
@@ -1471,6 +1484,10 @@ void MainWindow::onFindDuplicates() {
     auto stats = d.getStats();
     m_dedupResults->addMessage(QString("Groups: %1, duplicate files: %2, potential savings: %3 bytes")
                                .arg(groups.size()).arg(stats.duplicateFiles).arg(stats.potentialSavings));
+    if (groups.empty()) {
+        m_dedupResults->addMessage("The search for duplicates is not finished: this version finds none, even if there "
+                                   "are. See docs/guia/duplicados.md");
+    }
 }
 
 void MainWindow::onApplyDedupe() {

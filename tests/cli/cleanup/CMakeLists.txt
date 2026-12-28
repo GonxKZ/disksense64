@@ -1,0 +1,1 @@
+disksense_add_test(test_cli_cleanup SOURCES test_cli_cleanup.cpp LIBRARIES cli_support core_cleanup)
