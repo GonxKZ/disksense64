@@ -1,3 +1,5 @@
+The changelog is now in [CHANGELOG.md](../CHANGELOG.md), at the root. This copy stays as it was.
+
 # Changelog
 
 All notable changes to this project will be documented in this file.

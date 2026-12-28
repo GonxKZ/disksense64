@@ -46,10 +46,7 @@ public:
     
     // Find node at position
     static TreemapNode* hitTest(TreemapNode& node, float x, float y);
-    
-    // Get path from root to node
-    static std::vector<TreemapNode*> getPathToNode(TreemapNode& root, TreemapNode* target);
-    
+
 private:
     // Helper functions for squarified layout
     static double worstAspectRatio(const std::vector<TreemapNode*>& row, double totalArea, double width);

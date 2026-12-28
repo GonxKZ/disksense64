@@ -1,0 +1,2 @@
+disksense_add_test(test_cleanup SOURCES test_cleanup.cpp LIBRARIES core_cleanup doctest_main test_support)
+disksense_add_test(test_cleanup_safety SOURCES test_cleanup_safety.cpp LIBRARIES core_cleanup core_safety)

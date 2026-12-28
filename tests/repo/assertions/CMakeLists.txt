@@ -1,0 +1,2 @@
+disksense_add_test(test_assertions SOURCES test_assertions.cpp)
+set_tests_properties(test_assertions PROPERTIES WILL_FAIL ON)

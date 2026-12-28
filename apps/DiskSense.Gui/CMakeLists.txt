@@ -1,96 +1,33 @@
-# Create a library for UI components
-add_library(gui_ui
-    ui/mainwindow.h
-    ui/mainwindow.cpp
-    ui/dashboardtab.h
+set(CMAKE_AUTOMOC ON)
+
+# Everything but main() is a library, so that the tests can open the window
+add_library(disksense_window STATIC
+    theme/theme.cpp
     ui/dashboardtab.cpp
-    ui/settingsdialog.h
-    ui/settingsdialog.cpp
-    ui/onboardingdialog.h
+    ui/mainwindow.cpp
     ui/onboardingdialog.cpp
-    ui/tourwizard.h
+    ui/settingsdialog.cpp
     ui/tourwizard.cpp
-    ui/trashrestoredialog.h
     ui/trashrestoredialog.cpp
-    ui/fileexplorer.h
-    ui/fileexplorer.cpp
-    ui/advancedfilterwidget.h
-    ui/advancedfilterwidget.cpp
-    ui/exportdialog.h
-    ui/exportdialog.cpp
-    ui/comparisondialog.h
-    ui/comparisondialog.cpp
+)
+target_include_directories(disksense_window
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
+    PRIVATE ${PROJECT_SOURCE_DIR}/include
+)
+target_link_libraries(disksense_window
+    PUBLIC core_cleanup modules_frontend platform_util Qt6::Widgets
+    PRIVATE core_gfx core_index core_monitor core_ops core_safety core_scan lib_utils lib_yara platform_i18n
 )
 
-target_include_directories(gui_ui PUBLIC 
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui
-    ${CMAKE_SOURCE_DIR}/include
+# Qt links the .qm files into every program that uses the library
+qt_add_translations(disksense_window
+    TS_FILES
+        ${PROJECT_SOURCE_DIR}/translations/disksense_en.ts
+        ${PROJECT_SOURCE_DIR}/translations/disksense_es.ts
+    RESOURCE_PREFIX /translations
 )
 
-target_link_libraries(gui_ui PRIVATE
-    Qt6::Widgets
-    Qt6::Sql
-    Qt6::Svg
-    core_model
-    core_scan
-    core_index
-    core_gfx
-    core_cache
-    core_database
-    core_analysis
-    core_ops
-    platform_util
-    lib_yara
-    lib_utils
-)
-
-# Create a library for custom components
-add_library(gui_components
-    components/treemapwidget.h
-    components/treemapwidget.cpp
-    components/resultsdisplay.h
-    components/resultsdisplay.cpp
-    components/visualizationwidget.h
-    components/visualizationwidget.cpp
-    components/sunburstwidget.h
-    components/sunburstwidget.cpp
-)
-
-target_include_directories(gui_components PUBLIC 
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/components
-)
-
-target_link_libraries(gui_components PRIVATE
-    Qt6::Widgets
-    Qt6::OpenGL
-    Qt6::OpenGLWidgets
-    core_model
-    core_gfx
-    core_analysis
-    lib_utils
-)
-
-# Main executable
-add_executable(DiskSense.Gui 
-    main.cpp
-    qtreemap.cpp
-)
-
-target_link_libraries(DiskSense.Gui PRIVATE
-    Qt6::Widgets
-    Qt6::Sql
-    Qt6::OpenGL
-    gui_ui
-    gui_components
-    core_model
-    core_scan
-    core_index
-    core_gfx
-    core_cache
-    core_database
-    core_analysis
-    lib_utils
-    platform
-)
+add_executable(DiskSense.Gui main.cpp)
+set_target_properties(DiskSense.Gui PROPERTIES WIN32_EXECUTABLE ON)
+target_compile_definitions(DiskSense.Gui PRIVATE DISKSENSE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(DiskSense.Gui PRIVATE disksense_window platform_i18n)

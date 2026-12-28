@@ -16,21 +16,12 @@ static int g_rules_loaded = 0;
 // Helper function to duplicate string
 static char* strdup_safe(const char* str) {
     if (!str) return NULL;
-    char* dup = (char*)malloc(strlen(str) + 1);
+    const size_t size = strlen(str) + 1;
+    char* dup = (char*)malloc(size);
     if (dup) {
-        strcpy(dup, str);
+        memcpy(dup, str, size);
     }
     return dup;
-}
-
-// Helper function to duplicate memory
-static void* memdup(const void* src, size_t size) {
-    if (!src || size == 0) return NULL;
-    void* dst = malloc(size);
-    if (dst) {
-        memcpy(dst, src, size);
-    }
-    return dst;
 }
 
 void yara_result_init(yara_result_t* result) {
@@ -111,7 +102,7 @@ void yara_options_free(yara_options_t* options) {
             for (size_t i = 0; i < options->exclude_count; i++) {
                 free(options->exclude_patterns[i]);
             }
-            free(options->exclude_patterns);
+            free((void*)options->exclude_patterns);
         }
         memset(options, 0, sizeof(yara_options_t));
     }
@@ -126,7 +117,7 @@ void yara_rule_info_init(yara_rule_info_t* info) {
 void yara_rule_info_free(yara_rule_info_t* info) {
     if (info) {
         free(info->name);
-        free(info->namespace);
+        free(info->rule_namespace);
         free(info->description);
         free(info->author);
         free(info->version);
@@ -383,7 +374,7 @@ int yara_get_rule_info(yara_rule_info_t** rules, size_t* count) {
     // Rule 1
     yara_rule_info_init(&(*rules)[0]);
     (*rules)[0].name = strdup("VirusSignature");
-    (*rules)[0].namespace = strdup("malware");
+    (*rules)[0].rule_namespace = strdup("malware");
     (*rules)[0].description = strdup("Detects common virus signatures");
     (*rules)[0].author = strdup("Security Team");
     (*rules)[0].version = strdup("1.0");
@@ -392,7 +383,7 @@ int yara_get_rule_info(yara_rule_info_t** rules, size_t* count) {
     // Rule 2
     yara_rule_info_init(&(*rules)[1]);
     (*rules)[1].name = strdup("MalwareSignature");
-    (*rules)[1].namespace = strdup("malware");
+    (*rules)[1].rule_namespace = strdup("malware");
     (*rules)[1].description = strdup("Detects common malware signatures");
     (*rules)[1].author = strdup("Security Team");
     (*rules)[1].version = strdup("1.0");
@@ -401,7 +392,7 @@ int yara_get_rule_info(yara_rule_info_t** rules, size_t* count) {
     // Rule 3
     yara_rule_info_init(&(*rules)[2]);
     (*rules)[2].name = strdup("TrojanSignature");
-    (*rules)[2].namespace = strdup("malware");
+    (*rules)[2].rule_namespace = strdup("malware");
     (*rules)[2].description = strdup("Detects common trojan signatures");
     (*rules)[2].author = strdup("Security Team");
     (*rules)[2].version = strdup("1.0");
@@ -416,7 +407,8 @@ int yara_add_exclude_pattern(yara_options_t* options, const char* pattern) {
     }
     
     // Reallocate exclude patterns array
-    char** new_patterns = (char**)realloc(options->exclude_patterns, (options->exclude_count + 1) * sizeof(char*));
+    char** new_patterns =
+        (char**)realloc((void*)options->exclude_patterns, (options->exclude_count + 1) * sizeof(char*));
     if (!new_patterns) {
         return -1;
     }
@@ -438,7 +430,7 @@ void yara_clear_exclude_patterns(yara_options_t* options) {
             for (size_t i = 0; i < options->exclude_count; i++) {
                 free(options->exclude_patterns[i]);
             }
-            free(options->exclude_patterns);
+            free((void*)options->exclude_patterns);
             options->exclude_patterns = NULL;
             options->exclude_count = 0;
         }

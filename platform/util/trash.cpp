@@ -1,30 +1,29 @@
 #include "trash.h"
 #include <filesystem>
 #include <string>
+#include "libs/utils/utils.h"
 
 #ifdef _WIN32
-#  include <windows.h>
-#  include <shlobj.h>
-#  include <shobjidl.h>
-#  include <shellapi.h>
-#  include <knownfolders.h>
-#  include <propsys.h>
-#  include <propkey.h>
-#  pragma comment(lib, "ole32.lib")
-#  pragma comment(lib, "shell32.lib")
+#include <windows.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <shellapi.h>
+#include <knownfolders.h>
+#include <propsys.h>
+#include <propkey.h>
 #else
-#  include <fstream>
-#  include <time.h>
-#  include <pwd.h>
-#  include <unistd.h>
+#include <fstream>
+#include <time.h>
+#include <pwd.h>
+#include <unistd.h>
 #endif
 
 namespace platform {
 
 #ifdef _WIN32
-static std::wstring to_wstring(const std::string& s) {
-    return std::wstring(s.begin(), s.end());
-}
+// The folder that an item of the recycle bin was in, and when it was deleted. The headers have no name for the keys.
+static const PROPERTYKEY OriginalLocation = {FMTID_Displaced, PID_DISPLACED_FROM};
+static const PROPERTYKEY DateDeleted = {FMTID_Displaced, PID_DISPLACED_DATE};
 
 static bool move_to_recycle_bin_ifileop(const std::wstring& wpath) {
     HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -32,7 +31,7 @@ static bool move_to_recycle_bin_ifileop(const std::wstring& wpath) {
     IFileOperation* pfo = nullptr;
     hr = CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_ALL, IID_PPV_ARGS(&pfo));
     if (FAILED(hr)) { CoUninitialize(); return false; }
-    pfo->SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | FOF_SILENT | FOFX_NOCOPYSECURITYATTRIBS);
+    pfo->SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | FOF_SILENT | FOF_NOCOPYSECURITYATTRIBS);
     IShellItem* item = nullptr;
     hr = SHCreateItemFromParsingName(wpath.c_str(), NULL, IID_PPV_ARGS(&item));
     if (SUCCEEDED(hr)) {
@@ -48,7 +47,7 @@ static bool move_to_recycle_bin_ifileop(const std::wstring& wpath) {
 
 bool move_to_trash(const std::string& path, std::string* trashed_path) {
 #ifdef _WIN32
-    std::wstring wpath = to_wstring(path);
+    std::wstring wpath = StringUtils::to_wide_string(path);
     bool ok = move_to_recycle_bin_ifileop(wpath);
     if (ok && trashed_path) *trashed_path = std::string();
     return ok;
@@ -112,26 +111,33 @@ std::vector<TrashEntry> list_trash() {
             if (SUCCEEDED(SHCreateItemFromIDList(pidlAbs, IID_PPV_ARGS(&item)))) {
                 // Absolute parsing path
                 LPWSTR psz = nullptr; if (SUCCEEDED(item->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &psz))) {
-                    TrashEntry e; e.trashed_path = to_utf8(psz); CoTaskMemFree(psz);
+                    TrashEntry e;
+                    e.trashed_path = StringUtils::to_utf8_string(psz);
+                    CoTaskMemFree(psz);
                     // Properties: original location + item name → original path; deleted date
                     IPropertyStore* ps = nullptr;
                     if (SUCCEEDED(item->GetPropertyStore(GPS_DEFAULT, IID_PPV_ARGS(&ps)))) {
                         PROPVARIANT v; PropVariantInit(&v);
                         // Original location folder
-                        std::wstring origLoc; if (SUCCEEDED(ps->GetValue(PKEY_OriginalLocation, &v)) && v.vt == VT_LPWSTR) { origLoc = v.pwszVal; }
+                        std::wstring origLoc;
+                        if (SUCCEEDED(ps->GetValue(OriginalLocation, &v)) && v.vt == VT_LPWSTR) {
+                            origLoc = v.pwszVal;
+                        }
                         PropVariantClear(&v);
                         // Item display name
                         std::wstring name; if (SUCCEEDED(ps->GetValue(PKEY_ItemNameDisplay, &v)) && v.vt == VT_LPWSTR) { name = v.pwszVal; }
                         PropVariantClear(&v);
                         if (!origLoc.empty()) {
-                            if (!name.empty()) e.original_path = to_utf8(origLoc + L"\\" + name);
-                            else e.original_path = to_utf8(origLoc);
+                            if (!name.empty())
+                                e.original_path = StringUtils::to_utf8_string(origLoc + L"\\" + name);
+                            else
+                                e.original_path = StringUtils::to_utf8_string(origLoc);
                         }
                         // Date deleted
-                        if (SUCCEEDED(ps->GetValue(PKEY_DateDeleted, &v)) && v.vt == VT_FILETIME) {
+                        if (SUCCEEDED(ps->GetValue(DateDeleted, &v)) && v.vt == VT_FILETIME) {
                             SYSTEMTIME st; FileTimeToSystemTime(&v.filetime, &st);
                             wchar_t buf[64]; swprintf(buf, 64, L"%04d-%02d-%02d %02d:%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
-                            e.deletion_date = to_utf8(buf);
+                            e.deletion_date = StringUtils::to_utf8_string(buf);
                         }
                         PropVariantClear(&v);
                         ps->Release();
@@ -177,12 +183,13 @@ std::vector<TrashEntry> list_trash() {
 
 bool restore_from_trash(const TrashEntry& entry, std::string* restored_path) {
 #ifdef _WIN32
+    (void)restored_path; // the shell does not say where it leaves the item
     bool ok = false;
     HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (FAILED(hr)) return false;
     PIDLIST_ABSOLUTE pidl = nullptr;
-    ULONG eaten=0; DWORD attrs=0;
-    std::wstring wabs = to_wstr(entry.trashed_path);
+    DWORD attrs = 0;
+    std::wstring wabs = StringUtils::to_wide_string(entry.trashed_path);
     hr = SHParseDisplayName(wabs.c_str(), NULL, &pidl, 0, &attrs);
     if (SUCCEEDED(hr) && pidl) {
         IShellFolder* pParent = nullptr; PCUITEMID_CHILD pidlChild = nullptr;
@@ -190,7 +197,7 @@ bool restore_from_trash(const TrashEntry& entry, std::string* restored_path) {
             IContextMenu* pcm = nullptr;
             HRESULT hr2 = pParent->GetUIObjectOf(NULL, 1, &pidlChild, IID_IContextMenu, NULL, (void**)&pcm);
             if (SUCCEEDED(hr2) && pcm) {
-                CMINVOKECOMMANDINFOEX ci = {0};
+                CMINVOKECOMMANDINFOEX ci = {};
                 ci.cbSize = sizeof(ci);
                 ci.fMask = CMIC_MASK_UNICODE;
                 ci.hwnd = NULL;

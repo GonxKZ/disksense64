@@ -120,7 +120,7 @@ int phash_hamming_distance(uint64_t hash1, uint64_t hash2) {
     
     // Count set bits
     while (xor_result) {
-        distance += xor_result & 1;
+        distance += (int)(xor_result & 1);
         xor_result >>= 1;
     }
     

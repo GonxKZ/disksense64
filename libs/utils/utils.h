@@ -106,6 +106,10 @@ public:
     
     // Split string by delimiter
     static std::vector<std::string> split(const std::string& str, char delimiter);
+
+    // The text with a question mark in place of each control character, as ls writes the names of the files. As they
+    // are, they would give orders to the terminal or make one file look like two.
+    static std::string printable(std::string text);
 };
 
 // Cross-platform time utilities

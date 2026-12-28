@@ -320,11 +320,11 @@ void SettingsDialog::setFileTypes(const QStringList& types) {
 }
 
 quint64 SettingsDialog::minFileSize() const {
-    return m_minFileSizeSpin->value() * 1024; // Convert KB to bytes
+    return m_minFileSizeSpin->value() * Q_UINT64_C(1024); // Convert KB to bytes
 }
 
 void SettingsDialog::setMinFileSize(quint64 size) {
-    m_minFileSizeSpin->setValue(size / 1024); // Convert bytes to KB
+    m_minFileSizeSpin->setValue(static_cast<int>(size / 1024)); // Convert bytes to KB
 }
 
 quint64 SettingsDialog::maxFileSize() const {
@@ -332,14 +332,14 @@ quint64 SettingsDialog::maxFileSize() const {
     if (value == 0) {
         return 0; // No limit
     }
-    return value * 1024; // Convert KB to bytes
+    return value * Q_UINT64_C(1024); // Convert KB to bytes
 }
 
 void SettingsDialog::setMaxFileSize(quint64 size) {
     if (size == 0) {
         m_maxFileSizeSpin->setValue(0); // No limit
     } else {
-        m_maxFileSizeSpin->setValue(size / 1024); // Convert bytes to KB
+        m_maxFileSizeSpin->setValue(static_cast<int>(size / 1024)); // Convert bytes to KB
     }
 }
 

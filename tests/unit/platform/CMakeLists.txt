@@ -1,0 +1,2 @@
+disksense_add_test(test_trash SOURCES test_trash.cpp LIBRARIES platform_util)
+disksense_add_test(test_paths SOURCES test_paths.cpp LIBRARIES platform_util doctest_main test_support)

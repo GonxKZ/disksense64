@@ -1,0 +1,1 @@
+disksense_add_test(test_cli_dedupe SOURCES test_cli_dedupe.cpp LIBRARIES cli_support)

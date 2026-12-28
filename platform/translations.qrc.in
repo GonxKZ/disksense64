@@ -1,6 +1,0 @@
-<RCC>
-    <qresource prefix="/translations">
-        <file alias="disksense_en.qm">disksense_en.qm</file>
-        <file alias="disksense_es.qm">disksense_es.qm</file>
-    </qresource>
-</RCC>

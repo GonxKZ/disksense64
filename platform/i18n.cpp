@@ -143,12 +143,6 @@ QLocale::MeasurementSystem I18nManager::measurementSystem() const {
     return m_currentLocale.measurementSystem();
 }
 
-void I18nManager::setMeasurementSystem(QLocale::MeasurementSystem system) {
-    m_currentLocale = QLocale(m_currentLocale.language(), m_currentLocale.country());
-    // Note: QLocale doesn't have a direct setter for measurement system
-    // This would need to be handled differently in a real implementation
-}
-
 QString I18nManager::formatFileSize(quint64 size) const {
     if (size < 1024) {
         return tr("%1 B").arg(size);

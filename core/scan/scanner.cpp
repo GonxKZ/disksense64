@@ -91,7 +91,8 @@ void Scanner::scanDirectory(const std::string& path,
         }
     } catch (const std::exception& e) {
         // Silently ignore inaccessible directories
-        std::cerr << "Warning: Could not access directory " << path << ": " << e.what() << std::endl;
+        std::cerr << "Warning: Could not access directory " << StringUtils::printable(path + ": " + e.what())
+                  << std::endl;
     }
 }
 
@@ -173,7 +174,7 @@ void Scanner::processFile(const std::string& path,
     }
 
     if (options.computeFullHash && fileSize > 0) {
-        entry.sha256 = computeFullHash(path);
+        entry.contentHash = computeFullHash(path);
     }
 
     // Extract file ID

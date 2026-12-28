@@ -1,0 +1,223 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# GitHub lends few machines at a time, so each job does everything that needs the same packages
+jobs:
+  build:
+    name: ${{ matrix.compiler }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: GCC, cc: gcc-15, cxx: g++-15 }
+          - { compiler: Clang, cc: clang-21, cxx: clang++-21 }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the packages
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      # Only with GCC, because the window has to work with this library and without it
+      - name: Install libyara
+        if: matrix.compiler == 'GCC'
+        run: sudo apt-get install --yes --no-install-recommends libyara-dev
+      - name: Console
+        run: |
+          cmake --preset cli -DENABLE_WERROR=ON
+          cmake --build --preset cli
+          ctest --preset cli --parallel 4
+      - name: Console and window
+        run: |
+          cmake --preset gui -DENABLE_WERROR=ON
+          cmake --build --preset gui
+          ctest --preset gui --parallel 4
+      - name: Both, optimized
+        run: |
+          cmake --preset release -DENABLE_WERROR=ON
+          cmake --build --preset release
+          ctest --preset release --parallel 4
+      - name: The optimized console has the protections of the compiler
+        run: |
+          readelf --file-header --program-headers --dynamic --symbols --wide \
+            build/release/bin/DiskSense.Cli > build/console.txt
+          for protection in 'Position-Independent Executable' GNU_RELRO BIND_NOW __stack_chk_fail '_chk@'; do
+            grep --max-count=1 -e "$protection" build/console.txt
+          done
+      # timeout ends with 124 when it has to close the program itself
+      - name: The window is still open after 10 seconds
+        if: matrix.compiler == 'GCC'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          timeout 10 build/gui/bin/DiskSense.Gui || code=$?
+          test "$code" -eq 124
+      - name: Valgrind finds no errors in the window
+        if: matrix.compiler == 'GCC'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          timeout 60 valgrind --log-file=build/valgrind.txt build/gui/bin/DiskSense.Gui || code=$?
+          cat build/valgrind.txt
+          test "$code" -eq 124
+          grep --quiet 'ERROR SUMMARY: 0 errors' build/valgrind.txt
+      - name: Nothing is left behind
+        run: test -z "$(git status --porcelain)"
+
+  sanitizers:
+    name: Sanitizers
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the packages
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      - name: Threads, in the console
+        run: |
+          cmake --preset tsan
+          cmake --build --preset tsan
+          ctest --preset tsan --parallel 4
+      - name: Memory and undefined behaviour, in both programs
+        if: ${{ !cancelled() }}
+        run: |
+          cmake --preset asan
+          cmake --build --preset asan
+          ctest --preset asan --parallel 4
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the packages
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh gcovr
+      - run: cmake --preset coverage
+      - run: cmake --build --preset coverage
+      - run: ctest --preset coverage --parallel 4
+      # Without a minimum: the number says which code runs, not whether the tests check what it does
+      - name: Write the report
+        run: |
+          mkdir report
+          gcovr --root . --filter '(apps|core|libs|modules|platform)/' build/coverage \
+            --txt report/summary.txt --html-details report/index.html
+          cat report/summary.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: report
+
+  windows:
+    name: Windows, with MinGW
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install MinGW
+        run: .github/scripts/install-packages.sh g++-mingw-w64-x86-64
+      - run: cmake --preset windows -DENABLE_WERROR=ON
+      - run: cmake --build --preset windows
+      - name: The console is a console program
+        run: x86_64-w64-mingw32-objdump -p build/windows/bin/DiskSense.Cli.exe | grep 'Windows CUI'
+
+  readme:
+    name: README
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take the commands that build the programs
+        run: |
+          # shellcheck disable=SC2016 # they are marks of Markdown, not commands
+          sed --quiet '/^## Compilar/,/^## Usar/{/^```sh/,/^```$/{//!p}}' README.md | tee "$RUNNER_TEMP/commands.sh"
+          test -s "$RUNNER_TEMP/commands.sh"
+      - name: Run them in an empty Ubuntu
+        env:
+          UBUNTU: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+        run: |
+          # With these settings, git clone brings this change in place of the main branch
+          printf '[url "/repo"]\n\tinsteadOf = https://github.com/GonxKZ/disksense64.git\n[safe]\n\tdirectory = *\n' \
+            > "$RUNNER_TEMP/gitconfig"
+          docker run --rm --volume "$PWD:/repo:ro" --volume "$RUNNER_TEMP:/readme:ro" \
+            --env GIT_CONFIG_GLOBAL=/readme/gitconfig --workdir /root "$UBUNTU" bash -ex /readme/commands.sh
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      CC: clang-21
+      CXX: clang++-21
+    steps:
+      # HEAD^ is the main branch, both in a pull request and after merging it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Without the extensions it also formats the JSON files, and the .ts files of Qt as if they were TypeScript
+      - name: Format of the lines that change
+        run: |
+          pipx install clang-format==21.1.8
+          git-clang-format --extensions c,cpp,h --diff HEAD^ HEAD
+      - name: Shell scripts that change
+        if: ${{ !cancelled() }}
+        run: git diff -z --name-only --diff-filter=d HEAD^ HEAD -- '*.sh' | xargs --null --no-run-if-empty shellcheck
+      - name: Install the packages
+        if: ${{ !cancelled() }}
+        run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      # clang-tidy reads the code, so there is no need to build more than the files that Qt generates
+      - name: Run clang-tidy
+        if: ${{ !cancelled() }}
+        run: |
+          cmake --preset gui -DCMAKE_GLOBAL_AUTOGEN_TARGET=ON -DCMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF
+          cmake --build --preset gui --target autogen
+          run-clang-tidy-21 -p build/gui -quiet "$PWD/(apps|benchmarks|core|libs|modules|platform|tests)/"
+
+  security:
+    name: Security
+    permissions:
+      contents: read
+      security-events: write # CodeQL publishes what it finds
+    # GitHub recommends $/ in place of ./ since July 2026, but actionlint 1.7.12 does not know it
+    uses: ./.github/workflows/security.yml # zizmor: ignore[self-repository]
+
+  # The only check that the main branch asks for
+  required:
+    name: required
+    if: always()
+    needs: [build, sanitizers, coverage, windows, readme, lint, security]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless every job has succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            test "$result" = success
+          done

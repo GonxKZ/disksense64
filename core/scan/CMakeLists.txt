@@ -1,9 +1,5 @@
-add_library(core_scan
-    scan.cpp
-    scanner.cpp
-    win_mft.cpp
-    monitor.cpp
+add_library(core_scan STATIC scanner.cpp win_mft.cpp)
+target_link_libraries(core_scan
+    PUBLIC core_model
+    PRIVATE lib_chash lib_utils
 )
-
-target_include_directories(core_scan PRIVATE ../../)
-target_link_libraries(core_scan PRIVATE lib_chash)

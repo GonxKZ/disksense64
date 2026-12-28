@@ -28,7 +28,7 @@ typedef struct {
 // YARA rule information
 typedef struct {
     char* name;
-    char* namespace;
+    char* rule_namespace;
     char* description;
     char* author;
     char* version;

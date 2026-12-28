@@ -267,7 +267,7 @@ file_handle_t FileUtils::create_mapped_file(const std::string& path, size_t size
         return -1;
     }
 
-    if (ftruncate(fd, size) == -1) {
+    if (ftruncate(fd, static_cast<off_t>(size)) == -1) {
         close(fd);
         return -1;
     }
@@ -297,6 +297,7 @@ void* FileUtils::map_view_of_file(file_handle_t handle, size_t size) {
 
 void FileUtils::unmap_view_of_file(void* view, size_t size) {
 #ifdef _WIN32
+    (void)size; // Windows remembers it
     UnmapViewOfFile(view);
 #else
     munmap(view, size);
@@ -359,6 +360,18 @@ std::vector<std::string> StringUtils::split(const std::string& str, char delimit
     
     tokens.push_back(token);
     return tokens;
+}
+
+std::string StringUtils::printable(std::string text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        const auto byte = static_cast<unsigned char>(text[i]);
+        const auto next = static_cast<unsigned char>(i + 1 < text.size() ? text[i + 1] : 0);
+        if (byte < 0x20 || byte == 0x7F)
+            text[i] = '?';
+        else if (byte == 0xC2 && next >= 0x80 && next < 0xA0) // U+0080 to U+009F
+            text.replace(i, 2, "?");
+    }
+    return text;
 }
 
 // TimeUtils implementation

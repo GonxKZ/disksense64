@@ -1,0 +1,1 @@
+disksense_add_test(test_safety SOURCES test_safety.cpp LIBRARIES core_safety doctest_main test_support)

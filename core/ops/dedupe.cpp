@@ -92,26 +92,10 @@ DedupeStats Deduplicator::deduplicate(const std::vector<DuplicateGroup>& groups,
             m_stats.actualSavings += group.potentialSavings;
             continue;
         }
-        
-        // Determine action based on options
-        if (options.useHardlinks && areOnSameVolume(group.files)) {
-            // Create hardlinks
-            if (createHardlinks(group.files)) {
-                m_stats.actualSavings += group.potentialSavings;
-                m_stats.hardlinksCreated += group.files.size() - 1;
-            }
-        } else if (options.moveToRecycleBin) {
-            // Move duplicates to recycle bin
-            if (moveToRecycleBin({group.files.begin() + 1, group.files.end()})) {
-                m_stats.actualSavings += group.potentialSavings;
-            }
-        } else {
-            // Delete duplicates (only if allowed by Safety Mode)
-            if (!safety_blocks_delete) {
-                if (deleteFiles({group.files.begin() + 1, group.files.end()})) {
-                    m_stats.actualSavings += group.potentialSavings;
-                }
-            }
+
+        // Only the recycle bin exists. Hard links and permanent deletion are not written, so they save nothing.
+        if (options.moveToRecycleBin && moveToRecycleBin({group.files.begin() + 1, group.files.end()})) {
+            m_stats.actualSavings += group.potentialSavings;
         }
     }
     
@@ -155,8 +139,8 @@ std::vector<FileEntry> Deduplicator::computeFullHashes(const std::vector<FileEnt
 
     std::vector<FileEntry> withHashes; withHashes.reserve(candidates.size());
 
-    for (auto fe : candidates) { // copy; we will set sha256 on the copy
-        if (fe.sha256.has_value() && !fe.sha256->empty()) {
+    for (auto fe : candidates) { // copy; we will set contentHash on the copy
+        if (fe.contentHash.has_value() && !fe.contentHash->empty()) {
             withHashes.push_back(std::move(fe));
             continue;
         }
@@ -186,7 +170,7 @@ std::vector<FileEntry> Deduplicator::computeFullHashes(const std::vector<FileEnt
         }
         std::vector<uint8_t> digest(BLAKE3_OUT_LEN);
         blake3_hash_finalize(&st, digest.data(), BLAKE3_OUT_LEN);
-        fe.sha256 = std::move(digest); // reuse sha256 field to store full-file BLAKE3 digest
+        fe.contentHash = std::move(digest);
         withHashes.push_back(std::move(fe));
     }
 
@@ -199,8 +183,8 @@ std::map<std::string, std::vector<FileEntry>> Deduplicator::groupByHash(const st
     
     // Group by full hash
     for (const auto& file : files) {
-        if (file.sha256.has_value()) {
-            std::string hash(file.sha256->begin(), file.sha256->end());
+        if (file.contentHash.has_value()) {
+            std::string hash(file.contentHash->begin(), file.contentHash->end());
             hashGroups[hash].push_back(file);
         } else if (file.headTail16.has_value()) {
             // Fallback to head/tail if full hash is not available
@@ -212,35 +196,6 @@ std::map<std::string, std::vector<FileEntry>> Deduplicator::groupByHash(const st
     return hashGroups;
 }
 
-bool Deduplicator::createHardlinks(const std::vector<FileEntry>& group) {
-    if (group.size() < 2) {
-        return false;
-    }
-    
-    // Use the first file as the source
-    const FileEntry& source = group[0];
-    
-    // Create hardlinks for the rest
-    bool success = true;
-    for (size_t i = 1; i < group.size(); i++) {
-        const FileEntry& target = group[i];
-        
-        // In a real implementation, we would create the actual hardlink
-        // For now, we'll just simulate the operation
-#ifdef _WIN32
-        // Windows implementation would use CreateHardLinkW
-        // BOOL result = CreateHardLinkW(targetPath.c_str(), sourcePath.c_str(), nullptr);
-        // success &= (result != FALSE);
-#else
-        // Linux implementation would use link()
-        // int result = link(sourcePath.c_str(), targetPath.c_str());
-        // success &= (result == 0);
-#endif
-    }
-    
-    return success;
-}
-
 bool Deduplicator::moveToRecycleBin(const std::vector<FileEntry>& files) {
     bool allOk = true;
     for (const auto& fe : files) {
@@ -250,31 +205,4 @@ bool Deduplicator::moveToRecycleBin(const std::vector<FileEntry>& files) {
         }
     }
     return allOk;
-}
-
-bool Deduplicator::deleteFiles(const std::vector<FileEntry>& files) {
-    // In a real implementation, we would delete the files
-    // For now, we'll just simulate the operation
-    return true;
-}
-
-bool Deduplicator::areOnSameVolume(const std::vector<FileEntry>& files) const {
-    if (files.empty()) {
-        return false;
-    }
-    
-    VolumeId firstVolume = files[0].volumeId;
-    for (const auto& file : files) {
-        if (file.volumeId != firstVolume) {
-            return false;
-        }
-    }
-    
-    return true;
-}
-
-void Deduplicator::generateUndoInfo(const std::vector<FileEntry>& originalFiles, 
-                                   const std::vector<FileEntry>& newFiles) {
-    // In a real implementation, we would generate undo information
-    // to allow reverting the deduplication operation
 }

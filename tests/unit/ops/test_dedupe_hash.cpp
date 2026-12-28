@@ -31,7 +31,10 @@ int main() {
     // Find digests
     auto findHash = [&](const std::string& path)->std::vector<uint8_t> {
         for (const auto& fe: withHashes) {
-            if (fe.fullPath == path) { assert(fe.sha256.has_value()); return *fe.sha256; }
+            if (fe.fullPath == path) {
+                assert(fe.contentHash.has_value());
+                return *fe.contentHash;
+            }
         }
         assert(false && "path not found");
         return {};

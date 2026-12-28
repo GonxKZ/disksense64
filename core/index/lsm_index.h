@@ -1,62 +1,38 @@
 #ifndef CORE_INDEX_LSM_INDEX_H
 #define CORE_INDEX_LSM_INDEX_H
 
-#include <vector>
+#include <cstdint>
 #include <map>
-#include <string>
-#include <memory>
 #include <mutex>
-#include <thread>
-#include <atomic>
-#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
 #include "core/model/model.h"
 
-// Forward declarations
-class LSMIndexImpl;
-
-// LSM Index
+// The files that the scans of this run have found, one entry per path. They are in memory: when the program ends,
+// they are lost. Any method can be called from any thread.
+//
+// The folder and flush() do nothing yet. They are here so that the programs already say where and when to save the
+// index, and do not have to change when it is saved.
 class LSMIndex {
 public:
-    explicit LSMIndex(const std::string& indexPath, size_t memtableSize = 64 * 1024 * 1024); // 64MB default
-    ~LSMIndex();
+    explicit LSMIndex(const std::string& folder);
 
-    // Delete copy constructor and assignment operator
-    LSMIndex(const LSMIndex&) = delete;
-    LSMIndex& operator=(const LSMIndex&) = delete;
-
-    // Move constructor and assignment
-    LSMIndex(LSMIndex&& other) noexcept;
-    LSMIndex& operator=(LSMIndex&& other) noexcept;
-
-    // Insert or update a file entry
+    // Adds the file, or replaces the entry that has the same path
     void put(const FileEntry& entry);
 
-    // Remove a file entry
     void remove(VolumeId volumeId, FileId fileId);
+    void removePath(const std::string& path);
 
-    // Get a file entry
     std::optional<FileEntry> get(VolumeId volumeId, FileId fileId) const;
-
-    // Range query by volume
-    std::vector<FileEntry> getByVolume(VolumeId volumeId) const;
-
-    // Range query by size
     std::vector<FileEntry> getBySize(uint64_t size) const;
+    std::vector<FileEntry> all() const;
 
-    // Flush memtable to disk
     void flush();
 
-    // Compact SSTables
-    void compact();
-
-    // Start background compaction
-    void startCompaction();
-
-    // Stop background compaction
-    void stopCompaction();
-
 private:
-    std::unique_ptr<LSMIndexImpl> m_impl;
+    mutable std::mutex m_mutex;
+    std::map<std::string, FileEntry> m_byPath;
 };
 
 #endif // CORE_INDEX_LSM_INDEX_H

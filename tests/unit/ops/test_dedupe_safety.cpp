@@ -30,12 +30,14 @@ int main() {
     auto stats = d.deduplicate(groups, opt);
     assert(stats.actualSavings == g.potentialSavings);
 
-    // Allow deletion: still do nothing destructive because implementation stubs
+    // With deletion allowed, hard links and permanent deletion are not written: nothing is saved, and it says so
     set_env("DISKSENSE_ALLOW_DELETE", "1");
-    opt.simulateOnly = false;
     stats = d.deduplicate(groups, opt);
-    // Since methods are stubs, we can't assert side effects; just ensure function runs
-    (void)stats;
+    assert(stats.actualSavings == 0);
+    opt.useHardlinks = true;
+    stats = d.deduplicate(groups, opt);
+    assert(stats.actualSavings == 0);
+    assert(stats.hardlinksCreated == 0);
     return 0;
 }
 

@@ -2,12 +2,6 @@
 #include <algorithm>
 #include <numeric>
 
-// Helper function to calculate aspect ratio
-static double aspectRatio(double x, double y) {
-    if (x == 0 || y == 0) return 0.0;
-    return std::max(x / y, y / x);
-}
-
 // TreemapLayout implementation
 std::unique_ptr<TreemapNode> TreemapLayout::createTreemap(const std::vector<FileEntry>& files,
                                                          const Rect& bounds) {
@@ -133,12 +127,6 @@ TreemapNode* TreemapLayout::hitTest(TreemapNode& node, float x, float y) {
         return &node;
     }
     return nullptr;
-}
-
-std::vector<TreemapNode*> TreemapLayout::getPathToNode(TreemapNode& root, TreemapNode* target) {
-    std::vector<TreemapNode*> path;
-    // Implement path finding (e.g., recursive search)
-    return path;
 }
 
 double TreemapLayout::worstAspectRatio(const std::vector<TreemapNode*>& row, double totalArea, double width) {

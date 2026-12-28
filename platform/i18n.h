@@ -51,7 +51,6 @@ public:
     
     // Number formatting
     QLocale::MeasurementSystem measurementSystem() const;
-    void setMeasurementSystem(QLocale::MeasurementSystem system);
     QString formatFileSize(quint64 size) const;
     
     // String utilities
