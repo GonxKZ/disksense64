@@ -1,0 +1,12 @@
+dbus
+fonts-dejavu-core
+gvfs
+libglib2.0-bin
+libsqlite3-dev
+openssh-server
+qt6-base-dev
+qt6-l10n-tools
+qt6-tools-dev
+qt6-translations-l10n
+valgrind
+yara
