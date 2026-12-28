@@ -14,7 +14,7 @@ if(WIN32)
 endif()
 
 if(ENABLE_SANITIZERS STREQUAL "address")
-    set(sanitizers -fsanitize=address,undefined -fno-omit-frame-pointer)
+    set(sanitizers -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
 elseif(ENABLE_SANITIZERS STREQUAL "thread")
     set(sanitizers -fsanitize=thread)
 elseif(ENABLE_SANITIZERS)

@@ -80,7 +80,6 @@ int main(int argc, char* argv[]) {
     std::string index_path = getIndexPath(platform_path);
 
     std::cout << "DiskSense64 - Starting analysis of: " << platform_path << std::endl;
-    std::cout << "Index path: " << index_path << std::endl;
     std::cout << std::endl;
 
     auto start_time = std::chrono::high_resolution_clock::now();
@@ -107,16 +106,14 @@ int main(int argc, char* argv[]) {
                 }
             }
         });
-        
-        // Flush index to disk
+
         index.flush();
         
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-        
-        std::cout << "Scan completed! Processed " << file_count << " files in " 
-                  << duration.count() << " ms." << std::endl;
-        std::cout << "Index saved to: " << index_path << std::endl;
+
+        std::cout << "Scan completed! Processed " << file_count << " files in " << duration.count() << " ms."
+                  << std::endl;
     } 
     else if (command == "dedupe") {
         // Load index
@@ -277,7 +274,11 @@ int main(int argc, char* argv[]) {
         std::string format = argv[2];
         std::string outPath = argv[3];
         LSMIndex index(index_path);
-        auto files = index.getByVolume(1);
+        auto files = index.all();
+        if (files.empty()) {
+            std::cerr << "Nothing to export: there is no saved scan. See docs/guia/indice.md" << std::endl;
+            return 1;
+        }
         if (format == "json") {
             std::ofstream out(outPath);
             out << "[\n";

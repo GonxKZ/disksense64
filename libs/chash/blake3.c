@@ -53,7 +53,7 @@ static void blake3_round(uint32_t* v, const uint32_t* m, const uint8_t* sigma) {
 
 // Compression function
 static void blake3_compress(BLAKE3_HASH_STATE* state, const uint8_t block[BLAKE3_BLOCK_LEN], uint8_t flags) {
-    uint32_t v[16];
+    uint32_t v[24] = {0}; // blake3_round() uses up to v[15 + 8]
     uint32_t m[16];
     
     // Convert block to words
@@ -61,7 +61,7 @@ static void blake3_compress(BLAKE3_HASH_STATE* state, const uint8_t block[BLAKE3
         m[i] = (block[i * 4] << 0) |
                (block[i * 4 + 1] << 8) |
                (block[i * 4 + 2] << 16) |
-               (block[i * 4 + 3] << 24);
+               ((uint32_t)block[i * 4 + 3] << 24);
     }
     
     // Initialize state
@@ -101,7 +101,7 @@ void blake3_hash_init_keyed(BLAKE3_HASH_STATE* state, const uint8_t key[BLAKE3_K
         state->chaining[i] = (key[i * 4] << 0) |
                             (key[i * 4 + 1] << 8) |
                             (key[i * 4 + 2] << 16) |
-                            (key[i * 4 + 3] << 24);
+                            ((uint32_t)key[i * 4 + 3] << 24);
     }
     state->count = 0;
     state->buf_len = 0;

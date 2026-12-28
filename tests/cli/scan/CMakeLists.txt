@@ -1,0 +1,1 @@
+disksense_add_test(test_cli_scan SOURCES test_cli_scan.cpp LIBRARIES cli_support)

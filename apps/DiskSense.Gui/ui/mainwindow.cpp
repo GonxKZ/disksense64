@@ -1143,7 +1143,7 @@ void MainWindow::onScanDirectory() {
             }
             
             // After scan, get all files from index and update treemap
-            std::vector<FileEntry> allFiles = m_index->getByVolume(1);
+            std::vector<FileEntry> allFiles = m_index->all();
             
             if (!allFiles.empty()) {
                 // Limit to first 1000 files to avoid memory issues
@@ -1214,7 +1214,7 @@ void MainWindow::onScanDirectory() {
                                 if (m_dedupResults) m_dedupResults->addMessage(QString("[monitor] added: %1").arg(QString::fromStdString(ev.fileEntry.fullPath)));
                             }, Qt::QueuedConnection);
                         } else if (ev.type == ScanEventType::FileRemoved) {
-                            m_index->remove(ev.fileEntry.volumeId, ev.fileEntry.fileId);
+                            m_index->removePath(ev.fileEntry.fullPath);
                             QMetaObject::invokeMethod(this, [this, ev](){
                                 if (m_dedupResults) m_dedupResults->addMessage(QString("[monitor] removed: %1").arg(QString::fromStdString(ev.fileEntry.fullPath)));
                             }, Qt::QueuedConnection);
@@ -1331,7 +1331,7 @@ void MainWindow::onExportResults() {
     QString out = QFileDialog::getSaveFileName(this, "Export Results", QDir::homePath() + "/disksense_export.json", "JSON (*.json);;CSV (*.csv)");
     if (out.isEmpty()) return;
     bool json = out.endsWith(".json", Qt::CaseInsensitive);
-    auto files = m_index->getByVolume(1);
+    auto files = m_index->all();
     QFile f(out);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         QMessageBox::warning(this, "Export", "Cannot open output file");
@@ -1503,7 +1503,7 @@ void MainWindow::onSchedulerTimeout() {
         QFile exportFile(exportPath);
         if (exportFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         QJsonArray snapshot;
-        const auto files = m_index->getByVolume(1);
+        const auto files = m_index->all();
         for (const auto& entry : files) {
             snapshot.append(QJsonObject{
                 {"path", QString::fromStdString(entry.fullPath)},
