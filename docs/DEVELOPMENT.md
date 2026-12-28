@@ -43,6 +43,17 @@ uvx --from clang-format==21.1.8 git-clang-format --extensions c,cpp,h origin/mas
 
 El CI ejecuta también las órdenes del README en un Ubuntu vacío. Si ahí falta un paquete, falla.
 
+## Seguridad
+
+`security.yml` forma parte del CI. Se ejecuta además cada lunes, porque puede salir un aviso sin que aquí cambie nada. Busca:
+
+- Contraseñas y claves en toda la historia, con gitleaks.
+- Errores de seguridad en el código de los dos programas, con CodeQL.
+- Avisos publicados sobre el código copiado de otros proyectos, con osv-scanner, que lo reconoce por su contenido.
+- Errores en los propios workflows y avisos de las acciones que usan, con actionlint y zizmor.
+
+No mira las bibliotecas del sistema, como Qt: su versión no se elige aquí, y la distribución las pone al día.
+
 ## Añadir código
 
 - Una carpeta con su `CMakeLists.txt` dentro de `core/`, `third_party/`, `benchmarks/`, `tests/unit/`, `tests/cli/`, `tests/gui/` o `tests/repo/` entra sola en la compilación.

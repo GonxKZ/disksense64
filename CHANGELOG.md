@@ -20,6 +20,8 @@ describes more than the programs do. The guides in `docs/guia/` say what each fu
 - Tests that check the scan, the export, the cleanup and the window as a person uses them. Each one runs in an empty
   home of its own.
 - A CI workflow, in place of six that could not pass. It also runs the commands of the README in an empty Ubuntu.
+- A security workflow, which looks for secrets, for unsafe code, and for advisories of the code copied from other
+  projects.
 - A guide for each function, in `docs/guia/`.
 
 ### Changed

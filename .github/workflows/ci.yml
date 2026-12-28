@@ -193,14 +193,6 @@ jobs:
       - name: Shell scripts that change
         if: ${{ !cancelled() }}
         run: git diff -z --name-only --diff-filter=d HEAD^ HEAD -- '*.sh' | xargs --null --no-run-if-empty shellcheck
-      - name: Workflows
-        if: ${{ !cancelled() }}
-        env:
-          ACTIONLINT: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo "$ACTIONLINT" -color
-          pipx run zizmor==1.33.1 .github
       - name: Install the packages
         if: ${{ !cancelled() }}
         run: |
@@ -214,11 +206,19 @@ jobs:
           cmake --build --preset gui --target autogen
           run-clang-tidy-21 -p build/gui -quiet "$PWD/(apps|benchmarks|core|libs|modules|platform|tests)/"
 
+  security:
+    name: Security
+    permissions:
+      contents: read
+      security-events: write # CodeQL publishes what it finds
+    # GitHub recommends $/ in place of ./ since July 2026, but actionlint 1.7.12 does not know it
+    uses: ./.github/workflows/security.yml # zizmor: ignore[self-repository]
+
   # The only check that the main branch asks for
   required:
     name: required
     if: always()
-    needs: [build, sanitizers, coverage, windows, readme, lint]
+    needs: [build, sanitizers, coverage, windows, readme, lint, security]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}

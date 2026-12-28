@@ -1,0 +1,79 @@
+name: Security
+
+on:
+  # From ci.yml, so that the main branch asks for it too
+  workflow_call:
+  workflow_dispatch:
+  # New advisories appear although nothing changes here
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  # Each step runs although another one fails, to see everything that there is to fix
+  checks:
+    name: Secrets, copied code and workflows
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for secrets in the whole history
+        env:
+          GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        run: docker run --rm --volume "$PWD:/repo:ro" "$GITLEAKS" git --no-banner --redact /repo
+      # It recognizes the files of other projects by their content, so it also finds what nobody has declared
+      - name: Look for advisories of the code copied from other projects
+        if: ${{ !cancelled() }}
+        env:
+          OSV_SCANNER: ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
+        run: docker run --rm --volume "$PWD:/repo:ro" "$OSV_SCANNER" scan source --recursive --allow-no-lockfiles /repo
+      - name: Run actionlint
+        if: ${{ !cancelled() }}
+        env:
+          ACTIONLINT: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        run: docker run --rm --volume "$PWD:/repo:ro" --workdir /repo "$ACTIONLINT" -color
+      # With the token it also looks for advisories of the actions
+      - name: Run zizmor
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.33.1 .github
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # to publish what it finds
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the packages
+        run: |
+          sudo apt-get update
+          xargs --arg-file=.github/apt-packages.txt sudo apt-get install --yes --no-install-recommends libyara-dev
+      - run: cmake --preset gui
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: c-cpp
+          build-mode: manual
+          queries: security-extended
+      # It reads what the compiler reads: the two programs, without the code that nobody uses
+      - run: cmake --build --preset gui --target DiskSense.Cli DiskSense.Gui
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        id: analyze
+      # Publishing the results does not stop anything
+      - name: Fail if it has found something
+        env:
+          RESULTS: ${{ steps.analyze.outputs.sarif-output }}
+        run: |
+          jq --raw-output '.runs[].results[] | "\(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)"): \(.message.text) (\(.ruleId))"' \
+            "$RESULTS"/*.sarif | tee findings.txt
+          test ! -s findings.txt
