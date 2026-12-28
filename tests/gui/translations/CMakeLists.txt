@@ -1,0 +1,1 @@
+disksense_add_test(test_translations SOURCES test_translations.cpp LIBRARIES gui_test_main platform_i18n)

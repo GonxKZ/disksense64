@@ -25,6 +25,8 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LINK_LIBRARIES_ONLY_TARGETS ON)
 
 include(cmake/compiler.cmake)
+include(cmake/subfolders.cmake)
+disksense_add_subfolders(third_party)
 
 find_package(Threads REQUIRED)
 if(ENABLE_GUI)
@@ -52,5 +54,7 @@ endif()
 
 if(ENABLE_TESTING)
     enable_testing()
+    include(cmake/testing.cmake)
     add_subdirectory(tests)
+    disksense_add_subfolders(benchmarks)
 endif()

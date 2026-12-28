@@ -4,54 +4,37 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
-#include <fcntl.h>
 #include <dirent.h>
 #include <cerrno>
+#include <filesystem>
+#include <string>
 
-// Create test files with suspicious content
+// Every path is inside the temporary folder of the test
+static std::string temp_path(const char* name) {
+    return (std::filesystem::temp_directory_path() / name).string();
+}
+
+static bool write_file(const std::string& path, const char* content) {
+    FILE* file = fopen(path.c_str(), "w");
+    if (!file) {
+        return false;
+    }
+    bool written = fputs(content, file) >= 0;
+    return fclose(file) == 0 && written;
+}
+
+// One ordinary file and one for each of the three words the scanner looks for
 static int create_test_files(const char* test_dir) {
-    // Create test directory
     if (mkdir(test_dir, 0755) != 0 && errno != EEXIST) {
         return -1;
     }
-    
-    // Create clean file
-    char clean_file[1024];
-    snprintf(clean_file, sizeof(clean_file), "%s/clean_file.txt", test_dir);
-    int fd = open(clean_file, O_CREAT | O_WRONLY, 0644);
-    if (fd >= 0) {
-        write(fd, "This is a clean file with no malware.", 37);
-        close(fd);
-    }
-    
-    // Create suspicious file 1
-    char suspicious_file1[1024];
-    snprintf(suspicious_file1, sizeof(suspicious_file1), "%s/suspicious_file1.txt", test_dir);
-    fd = open(suspicious_file1, O_CREAT | O_WRONLY, 0644);
-    if (fd >= 0) {
-        write(fd, "This file contains a virus signature pattern.", 45);
-        close(fd);
-    }
-    
-    // Create suspicious file 2
-    char suspicious_file2[1024];
-    snprintf(suspicious_file2, sizeof(suspicious_file2), "%s/suspicious_file2.txt", test_dir);
-    fd = open(suspicious_file2, O_CREAT | O_WRONLY, 0644);
-    if (fd >= 0) {
-        write(fd, "This file contains malware code.", 32);
-        close(fd);
-    }
-    
-    // Create suspicious file 3
-    char suspicious_file3[1024];
-    snprintf(suspicious_file3, sizeof(suspicious_file3), "%s/trojan_file.txt", test_dir);
-    fd = open(suspicious_file3, O_CREAT | O_WRONLY, 0644);
-    if (fd >= 0) {
-        write(fd, "This file contains a trojan horse.", 34);
-        close(fd);
-    }
-    
-    return 0;
+
+    const std::string dir = std::string(test_dir) + "/";
+    bool ok = write_file(dir + "clean_file.txt", "This is an ordinary file.") &&
+              write_file(dir + "suspicious_file1.txt", "This file contains a virus signature pattern.") &&
+              write_file(dir + "suspicious_file2.txt", "This file contains malware code.") &&
+              write_file(dir + "trojan_file.txt", "This file contains a trojan horse.");
+    return ok ? 0 : -1;
 }
 
 // Clean up test environment
@@ -111,7 +94,8 @@ static int create_sample_rules(const char* rules_path) {
 int test_rule_loading() {
     printf("Testing YARA rule loading...\n");
     
-    const char* rules_path = "/tmp/test_yara_rules.yar";
+    const std::string rules_file = temp_path("test_yara_rules.yar");
+    const char* rules_path = rules_file.c_str();
     
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
@@ -150,8 +134,10 @@ int test_rule_loading() {
 int test_file_scanning() {
     printf("Testing YARA file scanning...\n");
     
-    const char* test_dir = "/tmp/yara_test_dir";
-    const char* rules_path = "/tmp/test_yara_rules.yar";
+    const std::string dir_path = temp_path("yara_test_dir");
+    const char* test_dir = dir_path.c_str();
+    const std::string rules_file = temp_path("test_yara_rules.yar");
+    const char* rules_path = rules_file.c_str();
     
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
@@ -189,6 +175,11 @@ int test_file_scanning() {
     }
     
     printf("Scanned clean file: %lu matches\n", (unsigned long)clean_result.count);
+    if (clean_result.count != 0) {
+        printf("An ordinary file has to have no matches\n");
+        yara_result_free(&clean_result);
+        return 1;
+    }
     yara_result_free(&clean_result);
     
     // Scan suspicious file 1
@@ -207,6 +198,11 @@ int test_file_scanning() {
     }
     
     printf("Scanned suspicious file 1: %lu matches\n", (unsigned long)suspicious_result1.count);
+    if (suspicious_result1.count != 1 || strcmp(suspicious_result1.matches[0].rule_name, "VirusSignature") != 0) {
+        printf("The file has to match VirusSignature and nothing else\n");
+        yara_result_free(&suspicious_result1);
+        return 1;
+    }
     for (size_t i = 0; i < suspicious_result1.count; i++) {
         yara_match_t* match = &suspicious_result1.matches[i];
         printf("  Match %lu: Rule=%s, String=%s, Severity=%d (%s)\n",
@@ -229,7 +225,8 @@ int test_file_scanning() {
 int test_data_scanning() {
     printf("Testing YARA data scanning...\n");
     
-    const char* rules_path = "/tmp/test_yara_rules.yar";
+    const std::string rules_file = temp_path("test_yara_rules.yar");
+    const char* rules_path = rules_file.c_str();
     
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
@@ -245,7 +242,7 @@ int test_data_scanning() {
     }
     
     // Scan clean data
-    const char* clean_data = "This is clean data with no malware signatures.";
+    const char* clean_data = "This is ordinary data.";
     yara_result_t clean_result;
     int ret = yara_scan_data(clean_data, strlen(clean_data), NULL, &clean_result);
     
@@ -257,6 +254,11 @@ int test_data_scanning() {
     }
     
     printf("Scanned clean data: %lu matches\n", (unsigned long)clean_result.count);
+    if (clean_result.count != 0) {
+        printf("Ordinary data has to have no matches\n");
+        yara_result_free(&clean_result);
+        return 1;
+    }
     yara_result_free(&clean_result);
     
     // Scan suspicious data
@@ -272,6 +274,11 @@ int test_data_scanning() {
     }
     
     printf("Scanned suspicious data: %lu matches\n", (unsigned long)suspicious_result.count);
+    if (suspicious_result.count != 1 || strcmp(suspicious_result.matches[0].rule_name, "VirusSignature") != 0) {
+        printf("The data has to match VirusSignature and nothing else\n");
+        yara_result_free(&suspicious_result);
+        return 1;
+    }
     for (size_t i = 0; i < suspicious_result.count; i++) {
         yara_match_t* match = &suspicious_result.matches[i];
         printf("  Match %lu: Rule=%s, String=%s, Severity=%d (%s)\n",
@@ -293,8 +300,10 @@ int test_data_scanning() {
 int test_directory_scanning() {
     printf("Testing YARA directory scanning...\n");
     
-    const char* test_dir = "/tmp/yara_test_dir";
-    const char* rules_path = "/tmp/test_yara_rules.yar";
+    const std::string dir_path = temp_path("yara_test_dir");
+    const char* test_dir = dir_path.c_str();
+    const std::string rules_file = temp_path("test_yara_rules.yar");
+    const char* rules_path = rules_file.c_str();
     
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
@@ -329,6 +338,11 @@ int test_directory_scanning() {
     }
     
     printf("Scanned directory: %lu total matches\n", (unsigned long)result.count);
+    if (result.count != 3) {
+        printf("Three of the four files have to match\n");
+        yara_result_free(&result);
+        return 1;
+    }
     for (size_t i = 0; i < result.count; i++) {
         yara_match_t* match = &result.matches[i];
         printf("  Match %lu: Rule=%s, String=%s, Severity=%d (%s)\n",
@@ -352,7 +366,8 @@ int test_directory_scanning() {
 int test_rule_information() {
     printf("Testing YARA rule information...\n");
     
-    const char* rules_path = "/tmp/test_yara_rules.yar";
+    const std::string rules_file = temp_path("test_yara_rules.yar");
+    const char* rules_path = rules_file.c_str();
     
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {

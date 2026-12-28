@@ -7,7 +7,6 @@
 #include <cstdio>
 #include "core/scan/monitor.h"
 
-#if defined(__linux__)
 int main(){
     std::string dir = (std::filesystem::temp_directory_path() / "ds_inotify_test").string();
     std::error_code ec; std::filesystem::create_directories(dir, ec);
@@ -25,7 +24,4 @@ int main(){
     assert(added.load()>=1);
     return 0;
 }
-#else
-int main(){ return 0; }
-#endif
 

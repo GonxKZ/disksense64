@@ -1,4 +1,4 @@
-#include "../../libs/chash/sha256.h"
+#include "libs/chash/sha256.h"
 #include <stdio.h>
 #include <string.h>
 
