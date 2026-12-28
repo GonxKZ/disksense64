@@ -1,0 +1,89 @@
+#include "output_file.h"
+
+#include <cerrno>
+#include <random>
+
+namespace fs = std::filesystem;
+
+namespace report {
+
+void OutputFile::Buffer::check(bool well) {
+    if (!well && !error)
+        error.assign(errno, std::generic_category());
+}
+
+void OutputFile::Buffer::open(const fs::path& path) {
+#ifdef _WIN32
+    m_file = _wfopen(path.c_str(), L"wb");
+#else
+    m_file = std::fopen(path.c_str(), "wb");
+#endif
+    check(m_file != nullptr);
+}
+
+void OutputFile::Buffer::close() {
+    if (m_file != nullptr)
+        check(std::fclose(m_file) == 0);
+    m_file = nullptr;
+}
+
+OutputFile::Buffer::int_type OutputFile::Buffer::overflow(int_type character) {
+    if (traits_type::eq_int_type(character, traits_type::eof()))
+        return traits_type::not_eof(character);
+    const char byte = traits_type::to_char_type(character);
+    return xsputn(&byte, 1) == 1 ? character : traits_type::eof();
+}
+
+std::streamsize OutputFile::Buffer::xsputn(const char* text, std::streamsize size) {
+    if (m_file == nullptr)
+        return 0;
+    const size_t written = std::fwrite(text, 1, static_cast<size_t>(size), m_file);
+    check(written == static_cast<size_t>(size));
+    return static_cast<std::streamsize>(written);
+}
+
+int OutputFile::Buffer::sync() {
+    if (m_file == nullptr)
+        return -1;
+    const bool well = std::fflush(m_file) == 0;
+    check(well);
+    return well ? 0 : -1;
+}
+
+OutputFile::OutputFile(const fs::path& destination)
+    : m_destination(destination)
+    , m_stream(&m_buffer) {
+    std::error_code ignored;
+    const fs::file_status before = fs::status(destination, ignored);
+    if (fs::exists(before) && !fs::is_regular_file(before)) {
+        m_buffer.open(m_destination);
+        return;
+    }
+
+    // A link stays, and the file that it points to is the one that changes
+    if (fs::exists(before))
+        m_destination = fs::canonical(destination, ignored);
+    m_temporary = m_destination.parent_path() / (".disksense-" + std::to_string(std::random_device()()) + ".part");
+    m_buffer.open(m_temporary);
+    if (fs::exists(before) && !m_buffer.error)
+        fs::permissions(m_temporary, before.permissions(), m_buffer.error);
+}
+
+OutputFile::~OutputFile() {
+    m_buffer.close();
+    std::error_code ignored;
+    if (!m_temporary.empty())
+        fs::remove(m_temporary, ignored);
+}
+
+std::error_code OutputFile::commit() {
+    m_buffer.close();
+    if (!m_buffer.error && !m_temporary.empty()) {
+        fs::rename(m_temporary, m_destination, m_buffer.error);
+        if (!m_buffer.error)
+            m_temporary.clear();
+    }
+    return m_buffer.error;
+}
+
+} // namespace report
