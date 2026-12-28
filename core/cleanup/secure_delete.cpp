@@ -3,6 +3,7 @@
 #include <random>
 #include <cerrno>
 #include <cstring>
+#include <vector>
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
@@ -15,7 +16,7 @@
 
 static bool overwrite_fd(
 #ifdef _WIN32
-    HANDLE hFile, LARGE_INTEGER size,
+    HANDLE hFile, LONGLONG size,
 #else
     int fd, off_t size,
 #endif
@@ -44,7 +45,7 @@ static bool overwrite_fd(
             return false;
 #endif
 #ifdef _WIN32
-        LONGLONG remaining = size.QuadPart;
+        LONGLONG remaining = size;
 #else
         off_t remaining = size;
 #endif
@@ -81,7 +82,7 @@ static bool overwrite_fd(
         pos.QuadPart = 0;
         if (!SetFilePointerEx(hFile, pos, nullptr, FILE_BEGIN))
             return false;
-        LONGLONG remaining = size.QuadPart;
+        LONGLONG remaining = size;
 #else
         if (lseek(fd, 0, SEEK_SET) < 0)
             return false;
@@ -136,7 +137,7 @@ bool secure_delete_file(const std::string& path, const SecureDeleteOptions& opts
     LARGE_INTEGER sz;
     sz.QuadPart = 0;
     GetFileSizeEx(h, &sz);
-    bool ok = overwrite_fd(h, sz, opts);
+    bool ok = overwrite_fd(h, sz.QuadPart, opts);
     if (!ok) {
         CloseHandle(h);
         if (error)

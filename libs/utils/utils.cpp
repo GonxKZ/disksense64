@@ -297,6 +297,7 @@ void* FileUtils::map_view_of_file(file_handle_t handle, size_t size) {
 
 void FileUtils::unmap_view_of_file(void* view, size_t size) {
 #ifdef _WIN32
+    (void)size; // Windows remembers it
     UnmapViewOfFile(view);
 #else
     munmap(view, size);

@@ -12,7 +12,7 @@
 namespace test_support {
 
 // Keeps a path with spaces or quotes as a single argument
-static std::string quoted(const std::string& argument) {
+static std::string shellQuoted(const std::string& argument) {
 #ifdef _WIN32
     return '"' + argument + '"';
 #else
@@ -30,13 +30,14 @@ CliResult runCli(const std::vector<std::string>& arguments, const std::string& i
     const auto errors = folder.path() / "errors";
     writeFile(typed, input);
 
-    std::string command = quoted(DISKSENSE_CLI);
+    std::string command = shellQuoted(DISKSENSE_CLI);
     for (const auto& argument : arguments)
-        command += ' ' + quoted(argument);
-    command += " <" + quoted(typed.string()) + " >" + quoted(output.string()) + " 2>" + quoted(errors.string());
+        command += ' ' + shellQuoted(argument);
+    command +=
+        " <" + shellQuoted(typed.string()) + " >" + shellQuoted(output.string()) + " 2>" + shellQuoted(errors.string());
 #ifdef _WIN32
     // cmd takes away the first and the last quote of the line
-    const int exitCode = std::system(quoted(command).c_str());
+    const int exitCode = std::system(shellQuoted(command).c_str());
 #else
     const int status = std::system(command.c_str());
     if (!WIFEXITED(status))

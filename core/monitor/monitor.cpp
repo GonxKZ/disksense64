@@ -26,7 +26,10 @@ void FsMonitor::stop() {
 #if defined(_WIN32)
 #include <windows.h>
 #include <winioctl.h>
-static std::wstring to_wstr(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+#ifdef __MINGW32__
+// MinGW-w64 13 only has the first version of this structure, and gives it no number
+using READ_USN_JOURNAL_DATA_V0 = READ_USN_JOURNAL_DATA;
+#endif
 static std::string to_utf8(const std::wstring& ws) { return std::string(ws.begin(), ws.end()); }
 static std::wstring volume_to_device(const std::string& path) {
     wchar_t drive = L'C';
@@ -60,7 +63,7 @@ void FsMonitor::run() {
     }
 
     DWORD br = 0;
-    USN_JOURNAL_DATA_V0 jdata{};
+    USN_JOURNAL_DATA jdata{};
     if (!DeviceIoControl(hVol, FSCTL_QUERY_USN_JOURNAL, NULL, 0, &jdata, sizeof(jdata), &br, NULL)) {
         CloseHandle(hVol);
         m_running = false;
@@ -89,8 +92,8 @@ void FsMonitor::run() {
         USN next = *pUSN;
         p += sizeof(USN);
         BYTE* end = buf.data() + out;
-        while (p + sizeof(USN_RECORD_V2) <= end) {
-            auto rec = reinterpret_cast<USN_RECORD_V2*>(p);
+        while (p + sizeof(USN_RECORD) <= end) {
+            auto rec = reinterpret_cast<USN_RECORD*>(p);
             if (rec->RecordLength == 0)
                 break;
             // Build a basic event for files (skip dirs)

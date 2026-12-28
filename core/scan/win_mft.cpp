@@ -15,7 +15,6 @@ namespace winfs {
 #ifdef _WIN32
 
 // Helpers -------------------------------------------------------------
-static std::wstring to_wstr(const std::string& s) { return std::wstring(s.begin(), s.end()); }
 static std::string to_utf8(const std::wstring& ws) { return std::string(ws.begin(), ws.end()); }
 
 static std::wstring volume_to_device(const std::string& path) {
@@ -59,7 +58,7 @@ static bool enumerate_mft_impl(const std::string& volumePath, std::function<void
         return false;
 
     // Prepare enum data
-    MFT_ENUM_DATA_V1 enumData{};
+    MFT_ENUM_DATA enumData{};
     enumData.StartFileReferenceNumber = 0;
     enumData.LowUsn = 0;
     enumData.HighUsn = MAXLONGLONG;
@@ -79,8 +78,8 @@ static bool enumerate_mft_impl(const std::string& volumePath, std::function<void
         (void)pUSN;
         ptr += sizeof(USN);
         BYTE* end = buffer.get() + bytesRet;
-        while (ptr + sizeof(USN_RECORD_V2) <= end) {
-            auto rec = reinterpret_cast<USN_RECORD_V2*>(ptr);
+        while (ptr + sizeof(USN_RECORD) <= end) {
+            auto rec = reinterpret_cast<USN_RECORD*>(ptr);
             if (rec->RecordLength == 0)
                 break;
             Node n;
