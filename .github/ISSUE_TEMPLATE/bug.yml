@@ -1,0 +1,37 @@
+name: Bug
+description: One of the programs does something that it should not
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or in Spanish.
+        If somebody could use the problem to harm other people, [report it in private](https://github.com/GonxKZ/disksense64/security/advisories/new) and not here.
+        Each page of the [guide](https://github.com/GonxKZ/disksense64/tree/master/docs/guia) ends with what does not work yet.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The command, or the tab and the buttons. If it only happens with some files, say how to create them.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: What the program wrote or did. Take out the names of files that you do not want to publish.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit and system
+      description: What `git rev-parse --short HEAD` says in the folder that you built, and your operating system.
+    validations:
+      required: true
