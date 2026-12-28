@@ -46,7 +46,7 @@ public:
     
     // Find node at position
     static TreemapNode* hitTest(TreemapNode& node, float x, float y);
-    
+
 private:
     // Helper functions for squarified layout
     static double worstAspectRatio(const std::vector<TreemapNode*>& row, double totalArea, double width);

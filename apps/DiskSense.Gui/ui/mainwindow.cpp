@@ -63,7 +63,8 @@ using modules::frontend::services::ServiceRegistry;
 
 class MainWindow::ScanStatusAdapter : public ScanStatusProvider {
 public:
-    explicit ScanStatusAdapter(MainWindow* window) : m_window(window) {}
+    explicit ScanStatusAdapter(MainWindow* window)
+        : m_window(window) {}
 
     QString activePath() const override { return m_window ? m_window->currentScanPath() : QString(); }
     bool isScanning() const override { return m_window && m_window->isScanActive(); }
@@ -76,25 +77,32 @@ private:
 
 class MainWindow::ReportLauncherAdapter : public ReportLauncher {
 public:
-    explicit ReportLauncherAdapter(MainWindow* window) : m_window(window) {}
+    explicit ReportLauncherAdapter(MainWindow* window)
+        : m_window(window) {}
 
     void openReport(const QString& identifier) override {
         if (!m_window) {
             return;
         }
-        QMetaObject::invokeMethod(m_window, [this, identifier]() {
-            m_window->notifyFrontendEvent(QStringLiteral("Opening report: %1").arg(identifier));
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            m_window,
+            [this, identifier]() {
+                m_window->notifyFrontendEvent(QStringLiteral("Opening report: %1").arg(identifier));
+            },
+            Qt::QueuedConnection);
     }
 
     void exportReport(const QString& identifier, const QString& destination) override {
         if (!m_window) {
             return;
         }
-        QMetaObject::invokeMethod(m_window, [this, identifier, destination]() {
-            m_window->notifyFrontendEvent(QStringLiteral("Exporting %1 to %2").arg(identifier, destination));
-            QMetaObject::invokeMethod(m_window, "onExportResults", Qt::QueuedConnection);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            m_window,
+            [this, identifier, destination]() {
+                m_window->notifyFrontendEvent(QStringLiteral("Exporting %1 to %2").arg(identifier, destination));
+                QMetaObject::invokeMethod(m_window, "onExportResults", Qt::QueuedConnection);
+            },
+            Qt::QueuedConnection);
     }
 
 private:
@@ -103,43 +111,48 @@ private:
 
 class MainWindow::AutomationControllerAdapter : public AutomationController {
 public:
-    explicit AutomationControllerAdapter(MainWindow* window) : m_window(window) {}
+    explicit AutomationControllerAdapter(MainWindow* window)
+        : m_window(window) {}
 
     void scheduleTask(const QString& taskId) override {
         if (!m_window) {
             return;
         }
-        QMetaObject::invokeMethod(m_window, [this, taskId]() {
-            m_scheduled.insert(taskId);
-            m_window->notifyFrontendEvent(QStringLiteral("Scheduled task: %1").arg(taskId));
-            m_window->executeAutomationTask(taskId);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            m_window,
+            [this, taskId]() {
+                m_scheduled.insert(taskId);
+                m_window->notifyFrontendEvent(QStringLiteral("Scheduled task: %1").arg(taskId));
+                m_window->executeAutomationTask(taskId);
+            },
+            Qt::QueuedConnection);
     }
 
     void cancelTask(const QString& taskId) override {
         if (!m_window) {
             return;
         }
-        QMetaObject::invokeMethod(m_window, [this, taskId]() {
-            if (m_scheduled.remove(taskId) > 0) {
-                m_window->notifyFrontendEvent(QStringLiteral("Cancelled task: %1").arg(taskId));
-                if (taskId == QStringLiteral("scan")) {
-                    m_window->onCancelScan();
+        QMetaObject::invokeMethod(
+            m_window,
+            [this, taskId]() {
+                if (m_scheduled.remove(taskId) > 0) {
+                    m_window->notifyFrontendEvent(QStringLiteral("Cancelled task: %1").arg(taskId));
+                    if (taskId == QStringLiteral("scan")) {
+                        m_window->onCancelScan();
+                    }
                 }
-            }
-        }, Qt::QueuedConnection);
+            },
+            Qt::QueuedConnection);
     }
 
-    bool isTaskScheduled(const QString& taskId) const override {
-        return m_scheduled.contains(taskId);
-    }
+    bool isTaskScheduled(const QString& taskId) const override { return m_scheduled.contains(taskId); }
 
 private:
     MainWindow* m_window;
     mutable QSet<QString> m_scheduled;
 };
 
-MainWindow::MainWindow(QWidget *parent)
+MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
     , m_tabWidget(nullptr)
     , m_dashboardTab(nullptr)
@@ -165,15 +178,14 @@ MainWindow::MainWindow(QWidget *parent)
     , m_trendsTab(nullptr)
     , m_trendsChart(nullptr)
     , m_settingsDialog(nullptr)
-    , m_scanner(std::make_unique<Scanner>()) 
+    , m_scanner(std::make_unique<Scanner>())
     , m_index(std::make_unique<LSMIndex>("disksense_index"))
     , m_isScanning(false)
     , m_scanProgress(0)
-    , m_statusMessage(QStringLiteral("Ready"))
-{
+    , m_statusMessage(QStringLiteral("Ready")) {
     setupUI();
     registerFrontendServices();
-    
+
     setStatusMessage(QStringLiteral("Ready"));
 }
 
@@ -184,21 +196,13 @@ MainWindow::~MainWindow() {
     }
 }
 
-QString MainWindow::currentScanPath() const {
-    return m_activeScanPath;
-}
+QString MainWindow::currentScanPath() const { return m_activeScanPath; }
 
-bool MainWindow::isScanActive() const {
-    return m_isScanning;
-}
+bool MainWindow::isScanActive() const { return m_isScanning; }
 
-int MainWindow::scanProgressValue() const {
-    return m_scanProgress;
-}
+int MainWindow::scanProgressValue() const { return m_scanProgress; }
 
-QString MainWindow::statusMessage() const {
-    return m_statusMessage;
-}
+QString MainWindow::statusMessage() const { return m_statusMessage; }
 
 void MainWindow::registerFrontendServices() {
     ServiceRegistry registry;
@@ -431,8 +435,6 @@ void MainWindow::setupUI() {
         });
     }
 
-    
-
     // Top N
     m_topNTab = new QWidget();
     {
@@ -500,7 +502,8 @@ void MainWindow::setupUI() {
             m_tasksTable->insertRow(row);
             m_tasksTable->setItem(row, 0, new QTableWidgetItem(directory));
             m_tasksTable->setItem(row, 1, new QTableWidgetItem(QString::number(minutes)));
-            m_tasksTable->setItem(row, 2, new QTableWidgetItem(QDateTime::currentDateTime().addSecs(minutes * 60).toString()));
+            m_tasksTable->setItem(row, 2,
+                                  new QTableWidgetItem(QDateTime::currentDateTime().addSecs(minutes * 60).toString()));
         });
 
         if (!m_schedulerTimer) {
@@ -596,7 +599,7 @@ void MainWindow::setupUI() {
         TrashRestoreDialog dlg(this);
         dlg.exec();
     });
-    
+
     QMenu* helpMenu = menuBar->addMenu("&Help");
     QAction* tourAct = helpMenu->addAction("Guided Tour...");
     connect(tourAct, &QAction::triggered, [this]() { TourWizard wiz(this); wiz.exec(); });
@@ -672,15 +675,22 @@ void MainWindow::onDashboardScanRequested(const QString& path) {
                         if (fileCount % 250 == 0 && out) {
                             QMetaObject::invokeMethod(out, "addMessage", Qt::QueuedConnection, Q_ARG(QString, QString("Processed %1 files...").arg(fileCount)));
                             QMetaObject::invokeMethod(this, "onUpdateProgress", Qt::QueuedConnection,
-                                                    Q_ARG(int, qMin(95, static_cast<int>(fileCount % 1000))));
+                                                      Q_ARG(int, qMin(95, static_cast<int>(fileCount % 1000))));
                         }
                     });
                     m_index->flush();
                     if (out) QMetaObject::invokeMethod(out, "addMessage", Qt::QueuedConnection, Q_ARG(QString, QString("Scan complete. Files: %1").arg(fileCount)));
-                    QMetaObject::invokeMethod(this, "onUpdateProgress", Qt::QueuedConnection,
-                                            Q_ARG(int, 100));
+                    QMetaObject::invokeMethod(this, "onUpdateProgress", Qt::QueuedConnection, Q_ARG(int, 100));
                 } catch (...) {}
-                QMetaObject::invokeMethod(this, [this](){ m_isScanning=false; m_activeScanPath.clear(); m_scanProgress = 100; setStatusMessage(QStringLiteral("Ready")); }, Qt::QueuedConnection);
+                QMetaObject::invokeMethod(
+                    this,
+                    [this]() {
+                        m_isScanning = false;
+                        m_activeScanPath.clear();
+                        m_scanProgress = 100;
+                        setStatusMessage(QStringLiteral("Ready"));
+                    },
+                    Qt::QueuedConnection);
             });
             connect(scanThread, &QThread::finished, scanThread, &QThread::deleteLater);
             scanThread->start();
@@ -1065,7 +1075,7 @@ void MainWindow::onScanDirectory() {
     m_activeScanPath = dirPath;
     m_scanProgress = 0;
     setStatusMessage(QStringLiteral("Scanning..."));
-    
+
     // Determine which tab is active to show results in the correct display
     ResultsDisplay* currentResults = nullptr;
     int currentTab = m_tabWidget->currentIndex();
@@ -1117,13 +1127,13 @@ void MainWindow::onScanDirectory() {
                         QMetaObject::invokeMethod(this, "onUpdateStatus", Qt::QueuedConnection,
                                                 Q_ARG(QString, message));
                         QMetaObject::invokeMethod(this, "onUpdateProgress", Qt::QueuedConnection,
-                                                Q_ARG(int, qMin(95, static_cast<int>(fileCount % 1000))));
+                                                  Q_ARG(int, qMin(95, static_cast<int>(fileCount % 1000))));
 
                         if (currentResults) {
                             QMetaObject::invokeMethod(currentResults, "addMessage", Qt::QueuedConnection,
                                                     Q_ARG(QString, message));
                             QMetaObject::invokeMethod(currentResults, "setProgress", Qt::QueuedConnection,
-                                                    Q_ARG(int, qMin(95, static_cast<int>(fileCount % 1000))));
+                                                      Q_ARG(int, qMin(95, static_cast<int>(fileCount % 1000))));
                         }
                     }
                 }
@@ -1144,7 +1154,7 @@ void MainWindow::onScanDirectory() {
             
             // After scan, get all files from index and update treemap
             std::vector<FileEntry> allFiles = m_index->all();
-            
+
             if (!allFiles.empty()) {
                 // Limit to first 1000 files to avoid memory issues
                 std::vector<FileEntry> limitedFiles;
@@ -1240,13 +1250,9 @@ void MainWindow::onCancelScan() {
     }
 }
 
-void MainWindow::onUpdateStatus(const QString& message) {
-    setStatusMessage(message);
-}
+void MainWindow::onUpdateStatus(const QString& message) { setStatusMessage(message); }
 
-void MainWindow::onUpdateProgress(int value) {
-    m_scanProgress = value;
-}
+void MainWindow::onUpdateProgress(int value) { m_scanProgress = value; }
 
 void MainWindow::onResidueDetect() {
     QString dirPath = m_residueDirEdit ? m_residueDirEdit->text() : QString();
@@ -1502,13 +1508,11 @@ void MainWindow::onSchedulerTimeout() {
 
         QFile exportFile(exportPath);
         if (exportFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        QJsonArray snapshot;
-        const auto files = m_index->all();
-        for (const auto& entry : files) {
-            snapshot.append(QJsonObject{
-                {"path", QString::fromStdString(entry.fullPath)},
-                    {"size", static_cast<qint64>(entry.sizeLogical)}
-                });
+            QJsonArray snapshot;
+            const auto files = m_index->all();
+            for (const auto& entry : files) {
+                snapshot.append(QJsonObject{{"path", QString::fromStdString(entry.fullPath)},
+                                            {"size", static_cast<qint64>(entry.sizeLogical)}});
             }
             exportFile.write(QJsonDocument(snapshot).toJson(QJsonDocument::Indented));
         }

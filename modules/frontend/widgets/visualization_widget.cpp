@@ -46,8 +46,7 @@ VisualizationWidget::VisualizationWidget(QWidget* parent)
     , m_lineChart(nullptr)
     , m_animationTimer(nullptr)
     , m_isAnimating(false)
-    , m_currentType(TwoDTreemap)
-{
+    , m_currentType(TwoDTreemap) {
     setupUI();
     setupConnections();
 
@@ -129,9 +128,12 @@ void VisualizationWidget::setupUI() {
 }
 
 void VisualizationWidget::setupConnections() {
-    connect(m_typeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &VisualizationWidget::onVisualizationTypeChanged);
-    connect(m_colorSchemeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &VisualizationWidget::onColorSchemeChanged);
-    connect(m_sizeMetricCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &VisualizationWidget::onSizeMetricChanged);
+    connect(m_typeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &VisualizationWidget::onVisualizationTypeChanged);
+    connect(m_colorSchemeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &VisualizationWidget::onColorSchemeChanged);
+    connect(m_sizeMetricCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &VisualizationWidget::onSizeMetricChanged);
     connect(m_animationCheck, &QCheckBox::toggled, this, &VisualizationWidget::toggleAnimation);
 
     connect(m_refreshButton, &QPushButton::clicked, this, &VisualizationWidget::refresh);
@@ -159,9 +161,7 @@ void VisualizationWidget::clearData() {
     m_lineChart->clear();
 }
 
-VisualizationWidget::VisualizationType VisualizationWidget::currentVisualization() const {
-    return m_currentType;
-}
+VisualizationWidget::VisualizationType VisualizationWidget::currentVisualization() const { return m_currentType; }
 
 void VisualizationWidget::setVisualizationType(VisualizationType type) {
     m_currentType = type;
@@ -170,9 +170,7 @@ void VisualizationWidget::setVisualizationType(VisualizationType type) {
     emit visualizationChanged(type);
 }
 
-bool VisualizationWidget::isAnimating() const {
-    return m_isAnimating;
-}
+bool VisualizationWidget::isAnimating() const { return m_isAnimating; }
 
 void VisualizationWidget::startAnimation() {
     if (!m_isAnimating) {
@@ -196,46 +194,44 @@ bool VisualizationWidget::saveAsImage(const QString& fileName, const QSize& size
     return true;
 }
 
-void VisualizationWidget::refresh() {
-    updateVisualization();
-}
+void VisualizationWidget::refresh() { updateVisualization(); }
 
 void VisualizationWidget::zoomIn() {
     switch (m_currentType) {
-        case TwoDTreemap:
-            m_treemap2D->zoomIn();
-            break;
-        case ThreeDTreemap:
-            m_treemap3D->zoomIn();
-            break;
-        default:
-            break;
+    case TwoDTreemap:
+        m_treemap2D->zoomIn();
+        break;
+    case ThreeDTreemap:
+        m_treemap3D->zoomIn();
+        break;
+    default:
+        break;
     }
 }
 
 void VisualizationWidget::zoomOut() {
     switch (m_currentType) {
-        case TwoDTreemap:
-            m_treemap2D->zoomOut();
-            break;
-        case ThreeDTreemap:
-            m_treemap3D->zoomOut();
-            break;
-        default:
-            break;
+    case TwoDTreemap:
+        m_treemap2D->zoomOut();
+        break;
+    case ThreeDTreemap:
+        m_treemap3D->zoomOut();
+        break;
+    default:
+        break;
     }
 }
 
 void VisualizationWidget::resetView() {
     switch (m_currentType) {
-        case TwoDTreemap:
-            m_treemap2D->resetView();
-            break;
-        case ThreeDTreemap:
-            m_treemap3D->resetView();
-            break;
-        default:
-            break;
+    case TwoDTreemap:
+        m_treemap2D->resetView();
+        break;
+    case ThreeDTreemap:
+        m_treemap3D->resetView();
+        break;
+    default:
+        break;
     }
 }
 
@@ -326,8 +322,7 @@ TreemapWidget2D::TreemapWidget2D(QWidget* parent)
     , m_colorScheme(0)
     , m_sizeMetric(0)
     , m_zoomLevel(1.0)
-    , m_panOffset(0, 0)
-{
+    , m_panOffset(0, 0) {
     setScene(m_scene);
     setRenderHint(QPainter::Antialiasing, true);
     setDragMode(QGraphicsView::ScrollHandDrag);
@@ -474,8 +469,7 @@ TreemapWidget3D::TreemapWidget3D(QWidget* parent)
     , m_camera(std::make_unique<VisualizationCamera>())
     , m_mousePressed(false)
     , m_isAnimating(false)
-    , m_animationTimer(new QTimer(this))
-{
+    , m_animationTimer(new QTimer(this)) {
     setMinimumSize(400, 300);
     connect(m_animationTimer, &QTimer::timeout, this, &TreemapWidget3D::updateAnimation);
     initializeRenderer();
@@ -532,9 +526,7 @@ void TreemapWidget3D::stopAnimation() {
     }
 }
 
-bool TreemapWidget3D::isAnimating() const {
-    return m_isAnimating;
-}
+bool TreemapWidget3D::isAnimating() const { return m_isAnimating; }
 
 void TreemapWidget3D::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
@@ -550,9 +542,7 @@ void TreemapWidget3D::paintEvent(QPaintEvent* event) {
     }
 }
 
-void TreemapWidget3D::resizeEvent(QResizeEvent* event) {
-    QWidget::resizeEvent(event);
-}
+void TreemapWidget3D::resizeEvent(QResizeEvent* event) { QWidget::resizeEvent(event); }
 
 void TreemapWidget3D::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {

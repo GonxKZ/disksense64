@@ -92,7 +92,7 @@ DedupeStats Deduplicator::deduplicate(const std::vector<DuplicateGroup>& groups,
             m_stats.actualSavings += group.potentialSavings;
             continue;
         }
-        
+
         // Only the recycle bin exists. Hard links and permanent deletion are not written, so they save nothing.
         if (options.moveToRecycleBin && moveToRecycleBin({group.files.begin() + 1, group.files.end()})) {
             m_stats.actualSavings += group.potentialSavings;

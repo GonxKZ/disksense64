@@ -31,7 +31,8 @@ private:
     Node m_root;
 
     void buildTree(const QString& dir, Node& out, int depth, int maxDepth);
-    void drawRing(QPainter& painter, const QRectF& rect, const Node& node, int depth, int maxDepth, double startAngle, double spanAngle);
+    void drawRing(QPainter& painter, const QRectF& rect, const Node& node, int depth, int maxDepth, double startAngle,
+                  double spanAngle);
 };
 
 } // namespace modules::frontend::widgets

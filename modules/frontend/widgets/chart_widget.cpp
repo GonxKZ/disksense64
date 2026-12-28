@@ -11,8 +11,7 @@ ChartWidget::ChartWidget(ChartFactory::ChartType chartType, QWidget* parent)
     : QWidget(parent)
     , m_chart(ChartFactory::createChart(chartType, this))
     , m_chartType(chartType)
-    , m_hoveredIndex(-1)
-{
+    , m_hoveredIndex(-1) {
     setMinimumSize(400, 300);
 }
 
@@ -41,9 +40,7 @@ void ChartWidget::setChartType(ChartFactory::ChartType type) {
     }
 }
 
-ChartFactory::ChartType ChartWidget::chartType() const {
-    return m_chartType;
-}
+ChartFactory::ChartType ChartWidget::chartType() const { return m_chartType; }
 
 void ChartWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
@@ -57,9 +54,9 @@ void ChartWidget::paintEvent(QPaintEvent* event) {
         painter.setPen(Qt::darkGray);
         painter.drawText(rect(), Qt::AlignCenter,
                          QStringLiteral("%1 Chart\n(Data would appear here)")
-                             .arg(m_chartType == ChartFactory::Pie ? QStringLiteral("Pie")
+                             .arg(m_chartType == ChartFactory::Pie   ? QStringLiteral("Pie")
                                   : m_chartType == ChartFactory::Bar ? QStringLiteral("Bar")
-                                                                    : QStringLiteral("Line")));
+                                                                     : QStringLiteral("Line")));
     }
 }
 
@@ -171,7 +168,8 @@ void ChartWidget::renderChart(QPainter* painter) {
         for (int i = 0; i < data.count(); ++i) {
             double t = data.count() == 1 ? 0.0 : double(i) / double(data.count() - 1);
             double x = bounds.left() + t * bounds.width();
-            double y = bounds.bottom() - ((data.dataPoints().at(i).value - minVal) / (maxVal - minVal)) * bounds.height();
+            double y =
+                bounds.bottom() - ((data.dataPoints().at(i).value - minVal) / (maxVal - minVal)) * bounds.height();
             if (i == 0) {
                 path.moveTo(x, y);
             } else {
@@ -184,8 +182,6 @@ void ChartWidget::renderChart(QPainter* painter) {
     }
 }
 
-void ChartWidget::updateChart() {
-    update();
-}
+void ChartWidget::updateChart() { update(); }
 
 } // namespace modules::frontend::widgets

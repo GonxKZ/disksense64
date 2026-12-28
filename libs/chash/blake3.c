@@ -58,9 +58,7 @@ static void blake3_compress(BLAKE3_HASH_STATE* state, const uint8_t block[BLAKE3
     
     // Convert block to words
     for (int i = 0; i < 16; i++) {
-        m[i] = (block[i * 4] << 0) |
-               (block[i * 4 + 1] << 8) |
-               (block[i * 4 + 2] << 16) |
+        m[i] = (block[i * 4] << 0) | (block[i * 4 + 1] << 8) | (block[i * 4 + 2] << 16) |
                ((uint32_t)block[i * 4 + 3] << 24);
     }
     
@@ -98,10 +96,8 @@ void blake3_hash_init(BLAKE3_HASH_STATE* state) {
 
 void blake3_hash_init_keyed(BLAKE3_HASH_STATE* state, const uint8_t key[BLAKE3_KEY_LEN]) {
     for (int i = 0; i < 8; i++) {
-        state->chaining[i] = (key[i * 4] << 0) |
-                            (key[i * 4 + 1] << 8) |
-                            (key[i * 4 + 2] << 16) |
-                            ((uint32_t)key[i * 4 + 3] << 24);
+        state->chaining[i] =
+            (key[i * 4] << 0) | (key[i * 4 + 1] << 8) | (key[i * 4 + 2] << 16) | ((uint32_t)key[i * 4 + 3] << 24);
     }
     state->count = 0;
     state->buf_len = 0;

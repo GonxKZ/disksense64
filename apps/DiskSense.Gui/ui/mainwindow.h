@@ -72,7 +72,7 @@ private:
     void setStatusMessage(const QString& message, int timeout = 0);
     void executeAutomationTask(const QString& taskId);
     void notifyFrontendEvent(const QString& message);
-    
+
     QTabWidget* m_tabWidget;
     
     // Dashboard tab widgets

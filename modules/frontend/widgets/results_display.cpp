@@ -17,8 +17,7 @@ ResultsDisplay::ResultsDisplay(QWidget* parent)
     , m_textDisplay(nullptr)
     , m_progressBar(nullptr)
     , m_statusLabel(nullptr)
-    , m_cancelButton(nullptr)
-{
+    , m_cancelButton(nullptr) {
     auto* mainLayout = new QVBoxLayout(this);
 
     m_statusLabel = new QLabel(tr("Ready"));
@@ -62,17 +61,11 @@ void ResultsDisplay::addMessage(const QString& message) {
     }
 }
 
-void ResultsDisplay::clear() {
-    m_textDisplay->clear();
-}
+void ResultsDisplay::clear() { m_textDisplay->clear(); }
 
-void ResultsDisplay::setProgress(int value) {
-    m_progressBar->setValue(value);
-}
+void ResultsDisplay::setProgress(int value) { m_progressBar->setValue(value); }
 
-void ResultsDisplay::setProgressRange(int min, int max) {
-    m_progressBar->setRange(min, max);
-}
+void ResultsDisplay::setProgressRange(int min, int max) { m_progressBar->setRange(min, max); }
 
 void ResultsDisplay::showProgress(bool show) {
     m_progressBar->setVisible(show);

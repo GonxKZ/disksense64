@@ -8,7 +8,7 @@
 #include "core/ops/secure_delete.h"
 
 #if defined(_WIN32)
-#  include <windows.h>
+#include <windows.h>
 static void set_env(const char* k, const char* v) { _putenv_s(k, v); }
 static void unset_env(const char* k) { _putenv_s(k, ""); }
 #else
@@ -33,11 +33,11 @@ int main() {
         std::fclose(fp);
     }
 
-    CleanupOptions copts; 
-    copts.simulateOnly = false; 
+    CleanupOptions copts;
+    copts.simulateOnly = false;
     copts.extensions = {".tmp"};
-    copts.removeEmptyDirs = true; 
-    copts.useQuarantine = true; 
+    copts.removeEmptyDirs = true;
+    copts.useQuarantine = true;
     copts.quarantineDir = (tmp / "quarantine").string();
     auto rep = cleanup_analyze(tmp.string(), copts);
     assert(!rep.candidates.empty());
@@ -57,7 +57,10 @@ int main() {
         std::fclose(fp);
     }
     std::string err;
-    SecureDeleteOptions sopts; sopts.passes = 1; sopts.useRandom = false; sopts.verify = false;
+    SecureDeleteOptions sopts;
+    sopts.passes = 1;
+    sopts.useRandom = false;
+    sopts.verify = false;
     bool ok = secure_delete_file(f2.string(), sopts, &err);
     assert(!ok);
     assert(!err.empty());
@@ -72,7 +75,7 @@ int main() {
     assert(!std::filesystem::exists(f2));
 
     // Cleanup: remove temp dir
-    std::error_code ec; std::filesystem::remove_all(tmp, ec);
+    std::error_code ec;
+    std::filesystem::remove_all(tmp, ec);
     return 0;
 }
-

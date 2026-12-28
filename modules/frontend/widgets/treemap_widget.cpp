@@ -21,8 +21,7 @@ TreemapWidget::TreemapWidget(QWidget* parent)
     : QWidget(parent)
     , m_hoveredNode(nullptr)
     , m_zoomLevel(1.0)
-    , m_isPanning(false)
-{
+    , m_isPanning(false) {
     setMouseTracking(true);
 }
 
@@ -42,9 +41,7 @@ void TreemapWidget::clear() {
     update();
 }
 
-bool TreemapWidget::hasTreemap() const {
-    return static_cast<bool>(m_root);
-}
+bool TreemapWidget::hasTreemap() const { return static_cast<bool>(m_root); }
 
 int TreemapWidget::nodeCount() const {
     if (!m_root) {
@@ -136,9 +133,9 @@ void TreemapWidget::mousePressEvent(QMouseEvent* event) {
 
             if (m_hoveredNode) {
                 const QString info = QString("Name: %1\nSize: %2\nPath: %3")
-                                          .arg(QString::fromStdString(m_hoveredNode->name))
-                                          .arg(formatFileSize(m_hoveredNode->totalSize))
-                                          .arg(QString::fromStdString(m_hoveredNode->fileEntry.fullPath));
+                                         .arg(QString::fromStdString(m_hoveredNode->name))
+                                         .arg(formatFileSize(m_hoveredNode->totalSize))
+                                         .arg(QString::fromStdString(m_hoveredNode->fileEntry.fullPath));
                 QToolTip::showText(event->globalPosition().toPoint(), info, this);
             }
         }
@@ -216,10 +213,8 @@ void TreemapWidget::updateZoomAndPan() {
 
 QRectF TreemapWidget::nodeRectToWidgetRect(const Rect& nodeRect) const {
     const double invZoom = 1.0 / m_zoomLevel;
-    return QRectF((nodeRect.x + m_panOffset.x()) * invZoom,
-                  (nodeRect.y + m_panOffset.y()) * invZoom,
-                  nodeRect.width * invZoom,
-                  nodeRect.height * invZoom);
+    return QRectF((nodeRect.x + m_panOffset.x()) * invZoom, (nodeRect.y + m_panOffset.y()) * invZoom,
+                  nodeRect.width * invZoom, nodeRect.height * invZoom);
 }
 
 QString TreemapWidget::formatFileSize(std::uint64_t size) const {

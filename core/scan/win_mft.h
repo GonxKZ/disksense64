@@ -11,7 +11,6 @@ namespace winfs {
 // Returns false if not supported or on error.
 bool enumerate_mft(const std::string& volumePath, std::function<void(const ScanEvent&)> cb);
 
-}
+} // namespace winfs
 
 #endif // CORE_SCAN_WIN_MFT_H
-

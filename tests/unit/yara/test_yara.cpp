@@ -10,9 +10,7 @@
 #include <string>
 
 // Every path is inside the temporary folder of the test
-static std::string temp_path(const char* name) {
-    return (std::filesystem::temp_directory_path() / name).string();
-}
+static std::string temp_path(const char* name) { return (std::filesystem::temp_directory_path() / name).string(); }
 
 static bool write_file(const std::string& path, const char* content) {
     FILE* file = fopen(path.c_str(), "w");
@@ -93,10 +91,10 @@ static int create_sample_rules(const char* rules_path) {
 
 int test_rule_loading() {
     printf("Testing YARA rule loading...\n");
-    
+
     const std::string rules_file = temp_path("test_yara_rules.yar");
     const char* rules_path = rules_file.c_str();
-    
+
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
         printf("Failed to create sample YARA rules\n");
@@ -133,12 +131,12 @@ int test_rule_loading() {
 
 int test_file_scanning() {
     printf("Testing YARA file scanning...\n");
-    
+
     const std::string dir_path = temp_path("yara_test_dir");
     const char* test_dir = dir_path.c_str();
     const std::string rules_file = temp_path("test_yara_rules.yar");
     const char* rules_path = rules_file.c_str();
-    
+
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
         printf("Failed to create sample YARA rules\n");
@@ -224,10 +222,10 @@ int test_file_scanning() {
 
 int test_data_scanning() {
     printf("Testing YARA data scanning...\n");
-    
+
     const std::string rules_file = temp_path("test_yara_rules.yar");
     const char* rules_path = rules_file.c_str();
-    
+
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
         printf("Failed to create sample YARA rules\n");
@@ -299,12 +297,12 @@ int test_data_scanning() {
 
 int test_directory_scanning() {
     printf("Testing YARA directory scanning...\n");
-    
+
     const std::string dir_path = temp_path("yara_test_dir");
     const char* test_dir = dir_path.c_str();
     const std::string rules_file = temp_path("test_yara_rules.yar");
     const char* rules_path = rules_file.c_str();
-    
+
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
         printf("Failed to create sample YARA rules\n");
@@ -365,10 +363,10 @@ int test_directory_scanning() {
 
 int test_rule_information() {
     printf("Testing YARA rule information...\n");
-    
+
     const std::string rules_file = temp_path("test_yara_rules.yar");
     const char* rules_path = rules_file.c_str();
-    
+
     // Create sample rules
     if (create_sample_rules(rules_path) != 0) {
         printf("Failed to create sample YARA rules\n");

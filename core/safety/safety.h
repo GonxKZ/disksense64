@@ -15,7 +15,6 @@ bool deletion_allowed();
 // Returns true if quarantine should be preferred over deleting.
 bool prefer_quarantine();
 
-}
+} // namespace safety
 
 #endif // CORE_SAFETY_SAFETY_H
-

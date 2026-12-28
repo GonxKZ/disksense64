@@ -73,7 +73,7 @@ private:
     
     // Group files by hash
     std::map<std::string, std::vector<FileEntry>> groupByHash(const std::vector<FileEntry>& files) const;
-    
+
     // Move files to recycle bin
     bool moveToRecycleBin(const std::vector<FileEntry>& files);
 };

@@ -5,7 +5,8 @@ namespace safety {
 
 static bool read_env_flag(const char* name) {
     const char* v = std::getenv(name);
-    if (!v) return false;
+    if (!v)
+        return false;
     return (v[0] == '1' || v[0] == 'y' || v[0] == 'Y' || v[0] == 't' || v[0] == 'T');
 }
 

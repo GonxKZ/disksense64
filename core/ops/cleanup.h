@@ -6,12 +6,12 @@
 #include <cstdint>
 
 struct CleanupOptions {
-    bool simulateOnly = true;          // Do not delete, just report
-    int olderThanDays = 0;             // Only consider files older than N days (0 = any)
+    bool simulateOnly = true;            // Do not delete, just report
+    int olderThanDays = 0;               // Only consider files older than N days (0 = any)
     std::vector<std::string> extensions; // e.g. {".tmp", ".log"}
-    bool removeEmptyDirs = true;       // Remove empty directories
-    bool useQuarantine = false;        // Move files to quarantine instead of deleting
-    std::string quarantineDir;         // Quarantine directory path (if empty, a default under root is used)
+    bool removeEmptyDirs = true;         // Remove empty directories
+    bool useQuarantine = false;          // Move files to quarantine instead of deleting
+    std::string quarantineDir;           // Quarantine directory path (if empty, a default under root is used)
 };
 
 struct CleanupFinding {

@@ -13,12 +13,12 @@ int main(int argc, char *argv[])
     app.setApplicationName("DiskSense64");
     app.setApplicationVersion(DISKSENSE_VERSION);
     app.setOrganizationName("DiskSense");
-    
+
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addVersionOption();
     parser.process(app);
-    
+
     // Lightweight modern dark theme
     QString qss = R"(
         QMainWindow { background: #111315; }

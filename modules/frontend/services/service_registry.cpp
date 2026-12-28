@@ -7,7 +7,7 @@ namespace modules::frontend::services {
 namespace {
 ServiceRegistry g_services;
 std::mutex g_servicesMutex;
-}
+} // namespace
 
 void register_services(const ServiceRegistry& registry) {
     std::lock_guard<std::mutex> guard(g_servicesMutex);

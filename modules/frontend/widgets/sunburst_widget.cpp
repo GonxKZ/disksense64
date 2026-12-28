@@ -67,7 +67,8 @@ void SunburstWidget::buildTree(const QString& dir, Node& out, int depth, int max
     }
 }
 
-void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node& node, int depth, int maxDepth, double startAngle, double spanAngle) {
+void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node& node, int depth, int maxDepth,
+                              double startAngle, double spanAngle) {
     if (depth > maxDepth || node.children.isEmpty()) {
         return;
     }
@@ -89,7 +90,8 @@ void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node&
 
         QPainterPath slice;
         slice.moveTo(center);
-        slice.arcTo(QRectF(center.x() - radiusOuter, center.y() - radiusOuter, radiusOuter * 2, radiusOuter * 2), currentAngle, angle);
+        slice.arcTo(QRectF(center.x() - radiusOuter, center.y() - radiusOuter, radiusOuter * 2, radiusOuter * 2),
+                    currentAngle, angle);
         slice.lineTo(center);
         slice.closeSubpath();
         painter.drawPath(slice);

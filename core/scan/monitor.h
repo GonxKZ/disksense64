@@ -33,4 +33,3 @@ private:
 };
 
 #endif // CORE_SCAN_MONITOR_H
-

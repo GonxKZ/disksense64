@@ -10,3 +10,4 @@ PackConstructorInitializers: Never
 AllowShortIfStatementsOnASingleLine: false
 ColumnLimit: 120
 SortIncludes: false
+SortUsingDeclarations: Never

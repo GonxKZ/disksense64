@@ -36,13 +36,7 @@ class VisualizationWidget : public QWidget {
     Q_OBJECT
 
 public:
-    enum VisualizationType {
-        TwoDTreemap,
-        ThreeDTreemap,
-        PieChart,
-        BarChart,
-        LineChart
-    };
+    enum VisualizationType { TwoDTreemap, ThreeDTreemap, PieChart, BarChart, LineChart };
 
     explicit VisualizationWidget(QWidget* parent = nullptr);
     ~VisualizationWidget() override;
