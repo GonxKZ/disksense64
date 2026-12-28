@@ -68,6 +68,12 @@ jobs:
           languages: c-cpp
           build-mode: manual
           queries: security-extended
+          # The rule left out warns when an argument or an environment variable chooses a file. Here they are meant
+          # to: the programs have no more permissions than the person who runs them
+          config: |
+            query-filters:
+              - exclude:
+                  id: cpp/path-injection
       # It reads what the compiler reads: the two programs, without the code that nobody uses
       - run: cmake --build --preset gui --target DiskSense.Cli DiskSense.Gui
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
