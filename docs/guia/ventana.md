@@ -74,7 +74,7 @@ Cada pestaña es una carpeta de `apps/DiskSense.Gui/tabs/`, y cada diálogo, una
 
    Un diálogo dice además en qué menú sale. Con `offReason` queda en gris y enseña ese motivo. Los campos están explicados en `window/registry.h`.
 
-3. Sus textos en español, `notes_es.ts`. `lupdate` lo escribe y hay que traducirlo.
+3. Sus textos en español, `notes_es.ts`. Mientras falte alguno, la prueba `translations_gui_notes` falla y da la orden de `lupdate` que los añade a ese archivo. Después hay que traducirlos en él.
 
 Su prueba va en `tests/gui/notes/`. `checkTab`, de `tests/gui/support/page_check.h`, recorre la pestaña y falla si un control no tiene nombre, no se llega a él con el tabulador o no hace nada, y si queda un texto sin traducir.
 

@@ -1,4 +1,7 @@
 disksense_add_test(test_translations SOURCES test_translations.cpp LIBRARIES gui_support platform_i18n)
+disksense_register_test(test_check_catalogue ${CMAKE_COMMAND}
+    -D LUPDATE=$<TARGET_FILE:Qt6::lupdate> -P ${CMAKE_CURRENT_SOURCE_DIR}/test_check_catalogue.cmake
+)
 
 # What each folder compiles has to be in its own Spanish catalogue. The folders are the ones that the window has, so
 # there is no list of them here.
