@@ -1,0 +1,1 @@
+disksense_add_test(test_dashboard SOURCES test_dashboard.cpp LIBRARIES gui_support)

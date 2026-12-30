@@ -105,7 +105,7 @@ void TreemapWidgetTest::showsTheNameOfTheFileAsItIs() {
     QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, QPoint(10, 10));
 
     const QString whatIsRead = QTextDocumentFragment::fromHtml(QToolTip::text()).toPlainText();
-    QVERIFY(whatIsRead.startsWith("Name: <b>a</b>?Size: 5.00 TB\nSize: 3.00 B\n"));
+    QVERIFY(whatIsRead.startsWith("Name: <b>a</b>?Size: 5.00 TB\nSize: 3 bytes\n"));
 }
 
 QTEST_MAIN(TreemapWidgetTest)

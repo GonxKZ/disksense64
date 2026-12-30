@@ -1,0 +1,1 @@
+disksense_add_test(test_top_files SOURCES test_top_files.cpp LIBRARIES gui_support)

@@ -1,19 +1,19 @@
 #include <QApplication>
 #include <QCommandLineParser>
-#include "ui/mainwindow.h"
-#include "platform/i18n.h"
-#include "theme/theme.h"
-#include "ui/onboardingdialog.h"
 #include <QSettings>
 
-int main(int argc, char *argv[])
-{
+#include "platform/i18n.h"
+#include "platform/util/paths.h"
+#include "services/services.h"
+#include "theme/theme.h"
+#include "window/mainwindow.h"
+#include "window/open_window.h"
+
+int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-    
-    // Set application properties
-    app.setApplicationName("DiskSense64");
-    app.setApplicationVersion(DISKSENSE_VERSION);
-    app.setOrganizationName("DiskSense");
+    QApplication::setOrganizationName("DiskSense");
+    QApplication::setApplicationName("DiskSense64");
+    QApplication::setApplicationVersion(DISKSENSE_VERSION);
 
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -22,22 +22,8 @@ int main(int argc, char *argv[])
 
     app.setStyleSheet(darkTheme());
 
-    // Load i18n (loads saved language and installs translator)
-    I18nManager i18n;
-    
-    MainWindow window;
-
-    // Onboarding al inicio
-    QSettings s;
-    bool showOnboarding = s.value("onboarding/showOnStartup", true).toBool();
-    bool completed = s.value("onboarding/completed", false).toBool();
-    if (showOnboarding || !completed) {
-        OnboardingDialog wizard(&window);
-        QObject::connect(&wizard, &OnboardingDialog::startScanRequested, &window, &MainWindow::onDashboardScanRequested);
-        wizard.exec();
-    }
-
-    window.show();
-    
-    return app.exec();
+    Services services(platform::data_folder(), QSettings().fileName());
+    I18nManager language;
+    const auto window = openWindow(services, language);
+    return QApplication::exec();
 }

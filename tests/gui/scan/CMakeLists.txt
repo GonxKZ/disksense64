@@ -1,1 +1,0 @@
-disksense_add_test(test_gui_scan SOURCES test_gui_scan.cpp LIBRARIES gui_support)

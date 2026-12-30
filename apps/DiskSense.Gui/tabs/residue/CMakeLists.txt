@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES residue_tab.cpp LIBRARIES core_cleanup gui_services modules_frontend)

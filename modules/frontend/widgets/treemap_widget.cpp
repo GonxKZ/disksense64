@@ -11,10 +11,10 @@
 #include <QBrush>
 #include <QResizeEvent>
 
-#include <cmath>
 #include <functional>
 
 #include "libs/utils/utils.h"
+#include "modules/frontend/text.h"
 
 namespace modules::frontend::widgets {
 
@@ -67,17 +67,11 @@ void TreemapWidget::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    if (m_root) {
-        if (!m_root->children.empty()) {
-            updateZoomAndPan();
-            drawNode(painter, m_root.get());
-        } else {
-            painter.setPen(QPen(Qt::black));
-            painter.drawText(rect(), Qt::AlignCenter, "No files found or scanning...");
-        }
+    if (m_root && !m_root->children.empty()) {
+        updateZoomAndPan();
+        drawNode(painter, m_root.get());
     } else {
-        painter.setPen(QPen(Qt::black));
-        painter.drawText(rect(), Qt::AlignCenter, "Scanning directory...\nPlease wait...");
+        painter.drawText(rect(), Qt::AlignCenter, tr("No data"));
     }
 }
 
@@ -112,11 +106,8 @@ void TreemapWidget::drawNode(QPainter& painter, const TreemapNode* node) {
 
         if (widgetRect.width() > 50 && widgetRect.height() > 20) {
             painter.setPen(QPen(Qt::white));
-            QString name = QString::fromStdString(node->name);
-            if (name.isEmpty()) {
-                name = QFileInfo(QString::fromStdString(node->fileEntry.fullPath)).fileName();
-            }
-            painter.drawText(widgetRect.adjusted(5, 5, -5, -5), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, name);
+            painter.drawText(widgetRect.adjusted(5, 5, -5, -5), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
+                             printable(node->name));
         }
     }
 
@@ -133,10 +124,9 @@ void TreemapWidget::mousePressEvent(QMouseEvent* event) {
             update();
 
             if (m_hoveredNode) {
-                const QString info =
-                    QString::fromStdString("Name: " + StringUtils::printable(m_hoveredNode->name) +
-                                           "\nSize: " + formatFileSize(m_hoveredNode->totalSize).toStdString() +
-                                           "\nPath: " + StringUtils::printable(m_hoveredNode->fileEntry.fullPath));
+                const QString info = tr("Name: %1\nSize: %2\nPath: %3")
+                                         .arg(printable(m_hoveredNode->name), sizeText(m_hoveredNode->totalSize),
+                                              printable(m_hoveredNode->fileEntry.fullPath));
                 // A tooltip would read a name such as "<b>.txt" as HTML
                 QToolTip::showText(event->globalPosition().toPoint(), Qt::convertFromPlainText(info), this);
             }
@@ -217,19 +207,6 @@ QRectF TreemapWidget::nodeRectToWidgetRect(const Rect& nodeRect) const {
     const double invZoom = 1.0 / m_zoomLevel;
     return QRectF((nodeRect.x + m_panOffset.x()) * invZoom, (nodeRect.y + m_panOffset.y()) * invZoom,
                   nodeRect.width * invZoom, nodeRect.height * invZoom);
-}
-
-QString TreemapWidget::formatFileSize(std::uint64_t size) const {
-    static constexpr const char* units[] = {"B", "KB", "MB", "GB", "TB"};
-    int unitIndex = 0;
-    double sizeDouble = static_cast<double>(size);
-
-    while (sizeDouble >= 1024.0 && unitIndex < 4) {
-        sizeDouble /= 1024.0;
-        unitIndex++;
-    }
-
-    return QString("%1 %2").arg(sizeDouble, 0, 'f', 2).arg(units[unitIndex]);
 }
 
 } // namespace modules::frontend::widgets

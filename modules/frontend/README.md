@@ -1,28 +1,17 @@
 # modules/frontend
 
-Transitional home for GUI-facing abstractions. Over the next iterations this
-module will absorb Qt widgets, presenters and the view models currently living
-under `apps/DiskSense.Gui`. The goals:
+The widgets that several screens of the window share. They know nothing of the scans, the index or the settings: what
+they show is given to them, and what the person does comes out as a signal. The screens are in `apps/DiskSense.Gui`.
 
-- Provide a clean API surface (`include/modules/frontend/`) that the GUI app can
-  consume without rummaging through legacy paths.
-- Group reusable widgets/components so the CLI or future tools can reuse UI
-  primitives (e.g. report renderers) without linking the entire application.
-- Decouple business logic from Qt by introducing presenters/services that rely
-  on lower `modules::*` layers only through defined interfaces.
+- `text.h`: how the name of a file and a size are written everywhere. The name of a file goes through `printable()`
+  before it is shown, because anybody can put a line break or an order to the screen in it.
+- `widgets/folder_picker.*`: a folder that is written by hand or chosen in a dialog.
+- `widgets/progress_row.*`: one line that says how some work goes, with a button to cancel it.
+- `widgets/results_display.*`: that line over a panel of messages.
+- `widgets/wrapped_label.*`: a text that may be long, such as one with a path, without widening the window.
+- `widgets/chart_widget.*`: bars, pie or line over the data of `core/gfx/charts`.
+- `widgets/sunburst_widget.*`: what each folder inside another one takes up, in rings.
+- `widgets/treemap_widget.*`: the files as rectangles, over the layout of `core/gfx/treemap`.
+- `frontend_es.ts`: the texts of all of them in Spanish.
 
-Current contents:
-
-- `widgets/treemap_widget.*`: interactive treemap viewer migrated from the
-  legacy GUI component tree.
-- `widgets/results_display.*`: unified log/progress pane shared by several
-  workflows.
-- `widgets/visualization_widget.*`: 2D/3D treemap helpers and simple chart
-  wrappers consuming `core/gfx/charts` data structures.
-- `widgets/sunburst_widget.*`: lightweight sunburst view for hierarchical size
-  breakdowns.
-- `services/service_registry.*`: registry and abstract interfaces for scan
-  status, report launching and automation orchestration.
-
-Implementation coverage will continue growing as we move additional widgets and
-introduce presenters/view models backed by these service interfaces.
+Their tests are in `tests/unit/frontend`.

@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES watch_box.cpp LIBRARIES core_monitor modules_frontend)

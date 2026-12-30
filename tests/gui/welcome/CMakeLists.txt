@@ -1,0 +1,1 @@
+disksense_add_test(test_welcome SOURCES test_welcome.cpp LIBRARIES gui_support)

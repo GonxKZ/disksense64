@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES settings_dialog.cpp LIBRARIES gui_services modules_frontend platform_i18n)

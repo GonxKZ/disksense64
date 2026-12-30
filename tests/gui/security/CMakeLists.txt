@@ -1,0 +1,1 @@
+disksense_add_test(test_security SOURCES test_security.cpp LIBRARIES gui_support)

@@ -4,6 +4,7 @@ QString darkTheme() {
     return R"(
     QMainWindow { background: #111315; }
     QWidget { color: #EAEAEA; font-size: 10.5pt; }
+    QWidget:disabled { color: #6C737A; }
     QToolBar, QMenuBar { background: #1A1D20; color: #EAEAEA; }
     QStatusBar { background: #1A1D20; color: #A8ADB2; }
     QTabWidget::pane { border: 1px solid #2A2E33; }
@@ -15,10 +16,10 @@ QString darkTheme() {
     QProgressBar::chunk { background: #00A3FF; }
     QPushButton { background: #1A1D20; border: 1px solid #2A2E33; padding: 7px 12px; border-radius: 4px; }
     QPushButton:hover { background: #23282D; }
-    QPushButton:disabled { color: #6C737A; }
     QPlainTextEdit { background: #0F1113; border: 1px solid #2A2E33; }
     QLineEdit, QComboBox, QSpinBox, QDateTimeEdit { background: #0F1113; border: 1px solid #2A2E33; padding: 5px; border-radius: 3px; }
     QCheckBox::indicator, QRadioButton::indicator { width: 14px; height: 14px; }
-    QLabel#safetyBanner { color: #FFD166; font-weight: 600; }
+    QLabel#safeMode { color: #FFD166; }
+    QLabel#unsafeMode { background: #8B1A1A; color: #FFFFFF; font-weight: 600; }
 )";
 }

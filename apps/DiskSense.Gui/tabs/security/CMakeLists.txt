@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES security_tab.cpp)

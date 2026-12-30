@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES tour_wizard.cpp)

@@ -1,0 +1,2 @@
+disksense_add_test(test_folder_charts SOURCES test_folder_charts.cpp LIBRARIES gui_support)
+disksense_add_test(test_visualization SOURCES test_visualization.cpp LIBRARIES gui_support)
