@@ -36,6 +36,14 @@
         <translation>&amp;Más antiguos que (días):</translation>
     </message>
     <message>
+        <source>[DIR]  %1 (%2)</source>
+        <translation>[CARPETA] %1 (%2)</translation>
+    </message>
+    <message>
+        <source>[FILE] %1 (%2)</source>
+        <translation>[ARCHIVO] %1 (%2)</translation>
+    </message>
+    <message>
         <source>And %1 more</source>
         <translation>Y %1 más</translation>
     </message>

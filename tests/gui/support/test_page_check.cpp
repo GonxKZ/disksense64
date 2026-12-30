@@ -23,7 +23,7 @@ struct Page {
     QVBoxLayout* layout = new QVBoxLayout(page);
     QPushButton* button = new QPushButton(translated());
     QLineEdit* field = new QLineEdit("what a person has written");
-    QPlainTextEdit* panel = new QPlainTextEdit("the name of a file");
+    QPlainTextEdit* panel = new QPlainTextEdit("[12:34:56] " + translated());
 
     Page() {
         for (QWidget* widget : std::initializer_list<QWidget*>{button, field, panel})
@@ -140,6 +140,18 @@ TEST_CASE("each text has to come from tr() and to be in Spanish") {
     CHECK(problemsAfter([](Page& page) {
               page.button->setText(QCoreApplication::translate("DashboardTab", "Nobody has translated this"));
           }) == "There is no Spanish for: Nobody has translated this\n");
+}
+
+TEST_CASE("so does each line of a panel of results") {
+    const auto create = [] {
+        const Page page;
+        page.panel->appendPlainText("[12:34:56] what another program has said");
+        return page.page;
+    };
+
+    CHECK(checkPage(create).problems ==
+          "QPlainTextEdit has a text that does not come from tr(): what another program has said\n");
+    CHECK(checkPage(create, {.data = {"what another program has said"}}).problems == "");
 }
 
 TEST_CASE("the name of a file has no translation, and it is declared") {

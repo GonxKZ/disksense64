@@ -76,9 +76,8 @@ static QStringList describe(CleanupReport& report) {
 
     QStringList lines;
     for (auto found = report.candidates.begin(); found != end; ++found) {
-        lines << QString("%1%2 (%3)")
-                     .arg(found->isDirectory ? "[DIR]  " : "[FILE] ", QString::fromStdString(found->path),
-                          sizeText(found->sizeBytes));
+        lines << (found->isDirectory ? ResidueTab::tr("[DIR]  %1 (%2)") : ResidueTab::tr("[FILE] %1 (%2)"))
+                     .arg(QString::fromStdString(found->path), sizeText(found->sizeBytes));
     }
     if (shown < report.candidates.size())
         lines << ResidueTab::tr("And %1 more").arg(QLocale().toString(quint64(report.candidates.size() - shown)));

@@ -13,7 +13,7 @@ namespace test_support {
 
 // What the check cannot find out by itself
 struct PageFacts {
-    // The texts that have no translation, such as the name of a file. What a table or a panel shows is always data
+    // The texts that have no translation, such as the name of a file. What a table shows is always data
     QStringList data = {};
     // The names of the fields that nobody reads until a button is pressed. The test of the page has to prove that
     // each one changes something
@@ -32,7 +32,8 @@ struct PageReport {
 //   - that the tabulator does not reach, or that keeps it,
 //   - that does nothing: no signal of it is connected. If it is off, its tooltip has to say why,
 //
-// and for each text that is not translated: those that do not come from tr() and those that have no Spanish.
+// and for each text that is not translated: those that do not come from tr() and those that have no Spanish. In a panel
+// of results, each line is a text.
 //
 // create() has to create the page, because the texts are looked at from the beginning. Meanwhile, the dates and the
 // numbers are written as in Spanish.

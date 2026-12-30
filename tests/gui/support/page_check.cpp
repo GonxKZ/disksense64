@@ -21,6 +21,7 @@
 #include <QLocale>
 #include <QMetaMethod>
 #include <QPlainTextEdit>
+#include <QRegularExpression>
 #include <QScrollBar>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -214,6 +215,12 @@ private:
         if (const auto* table = qobject_cast<const QTableWidget*>(&widget)) {
             for (int i = 0; i < table->columnCount(); ++i)
                 checkText(widget, table->model()->headerData(i, Qt::Horizontal).toString());
+        }
+        if (const auto* panel = qobject_cast<const QPlainTextEdit*>(&widget)) {
+            // ResultsDisplay puts the time before each message
+            static const QRegularExpression time(R"(^\[\d\d:\d\d:\d\d\] )");
+            for (QString line : panel->toPlainText().split('\n'))
+                checkText(widget, line.remove(time));
         }
     }
 

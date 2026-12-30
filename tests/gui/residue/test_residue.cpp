@@ -46,7 +46,7 @@ TEST_CASE("Analyze lists what is left over, and the two buttons that move files 
 
 TEST_CASE("Analyze shows the name of a file as it is") {
     const Scene scene;
-    const fs::path file = scene.files / "<h1>factura%3.tmp";
+    const fs::path file = scene.files / "<h1>factura%2.tmp";
     test_support::writeFile(file, "mine");
 
     CHECK(analyze(scene) == doctest::Contains("[FILE] " + file.string() + " (4 bytes)"));
@@ -86,6 +86,7 @@ TEST_CASE("with very many files it lists the largest ones and says how many are 
 TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
     const auto useIt = [](Scene& scene, QWidget& tab) {
         test_support::writeFile(scene.files / "old.log", "mine");
+        fs::create_directories(scene.files / "empty");
         test_support::writeFolder(tab, scene.files);
         button(tab, "Analyze")->click();
         test_support::waitUntil([&] { return button(tab, "Analyze")->isEnabled(); });
