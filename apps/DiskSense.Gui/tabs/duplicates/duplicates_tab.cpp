@@ -75,12 +75,12 @@ void DuplicatesTab::showStart(const ScanRequest& request) {
     m_find->setEnabled(false);
     m_results->clear();
     m_results->addMessage(tr("Scanning %1").arg(request.folder));
-    m_results->progress()->begin(progressText(0, 0));
+    m_results->progress()->begin(progressText(m_services.scan.state(), 0, 0));
 }
 
 void DuplicatesTab::showProgress(quint64 files, quint64 bytes) {
     if (m_showsScan)
-        m_results->progress()->setText(progressText(files, bytes));
+        m_results->progress()->setText(progressText(m_services.scan.state(), files, bytes));
 }
 
 void DuplicatesTab::showEnd(const ScanSummary& summary) {

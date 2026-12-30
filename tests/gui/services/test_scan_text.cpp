@@ -27,6 +27,11 @@ TEST_CASE("a scan that fails has no figures") {
     CHECK(summaryText(summary).toStdString() == "/data/<b>? could not be scanned: Permission denied");
 }
 
+TEST_CASE("a scan that is being cancelled only says that") {
+    CHECK(progressText(ScanService::State::Scanning, 2, 3 << 20).toStdString() == "Scanning: 2 files, 3.0 MB");
+    CHECK(progressText(ScanService::State::Cancelling, 2, 3 << 20).toStdString() == "Cancelling the scan...");
+}
+
 TEST_CASE("the names of the files cannot change the text around them") {
     ScanSummary summary = summaryOf(ScanSummary::Outcome::Finished, 2);
     summary.folder = "/data/%1 %2 %3";

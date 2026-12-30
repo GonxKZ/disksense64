@@ -4,14 +4,15 @@
 #include <QString>
 
 #include "services/last_result.h"
+#include "services/scan_service.h"
 
 // The same words for a scan in all the window
 
 // Such as "1,204 files, 3.5 MB"
 QString amountText(quint64 files, quint64 bytes);
 
-// Such as "Scanning: 1,204 files, 3.5 MB"
-QString progressText(quint64 files, quint64 bytes);
+// Such as "Scanning: 1,204 files, 3.5 MB". If the scan is being cancelled, it only says that
+QString progressText(ScanService::State state, quint64 files, quint64 bytes);
 
 // Such as "Cancelled"
 QString outcomeText(ScanSummary::Outcome outcome);

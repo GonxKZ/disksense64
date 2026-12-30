@@ -109,10 +109,8 @@ void MainWindow::addTabs() {
 
 void MainWindow::showScans() {
     const ScanService& scan = m_services.scan;
-    connect(&scan, &ScanService::progressed, this, [this](quint64 files, quint64 bytes) {
-        showMessage(m_services.scan.state() == ScanService::State::Cancelling ? tr("Cancelling the scan...")
-                                                                              : progressText(files, bytes));
-    });
+    connect(&scan, &ScanService::progressed, this,
+            [this](quint64 files, quint64 bytes) { showMessage(progressText(m_services.scan.state(), files, bytes)); });
     connect(&scan, &ScanService::finished, this,
             [this](const ScanSummary& summary) { showMessage(summaryText(summary)); });
 }

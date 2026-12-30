@@ -35,10 +35,6 @@
         <source>&amp;Help</source>
         <translation>A&amp;yuda</translation>
     </message>
-    <message>
-        <source>Cancelling the scan...</source>
-        <translation>Cancelando el escaneo...</translation>
-    </message>
 </context>
 <context>
     <name>SafetyBanner</name>

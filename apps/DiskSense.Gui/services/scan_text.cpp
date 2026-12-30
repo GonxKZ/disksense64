@@ -18,8 +18,9 @@ QString amountText(quint64 files, quint64 bytes) {
                       : ScanText::tr("%1 files, %2").arg(QLocale().toString(files), size);
 }
 
-QString progressText(quint64 files, quint64 bytes) {
-    return ScanText::tr("Scanning: %1").arg(amountText(files, bytes));
+QString progressText(ScanService::State state, quint64 files, quint64 bytes) {
+    return state == ScanService::State::Cancelling ? ScanText::tr("Cancelling the scan...")
+                                                   : ScanText::tr("Scanning: %1").arg(amountText(files, bytes));
 }
 
 QString outcomeText(ScanSummary::Outcome outcome) {

@@ -31,6 +31,10 @@
         <translation>%1 archivos, %2</translation>
     </message>
     <message>
+        <source>Cancelling the scan...</source>
+        <translation>Cancelando el escaneo...</translation>
+    </message>
+    <message>
         <source>Scanning: %1</source>
         <translation>Escaneando: %1</translation>
     </message>

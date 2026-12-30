@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <QStatusBar>
 #include <QTabWidget>
 #include <QTest>
 
@@ -79,6 +80,19 @@ TEST_CASE("a cancelled scan says that it is cancelled, and another one can begin
     button(tab, "Start Scan")->click();
     test_support::waitForProgress(tab, "Finished");
     CHECK(test_support::results(tab) == doctest::Contains("Finished: 1 file, "));
+}
+
+TEST_CASE("until a cancelled scan stops, the tab and the window say that it is being cancelled") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    scene.window.scan(test_support::toQString(scene.files));
+
+    scene.services.scan.cancel();
+    // What its clock does while the thread that scans has not stopped
+    emit scene.services.scan.progressed(7, 7);
+
+    CHECK(test_support::progress(scene.tab("duplicates")) == "Cancelling the scan...");
+    CHECK(scene.window.statusBar()->currentMessage() == "Cancelling the scan...");
 }
 
 TEST_CASE("a folder that cannot be opened is not an empty folder") {
