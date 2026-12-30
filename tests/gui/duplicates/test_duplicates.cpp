@@ -95,6 +95,18 @@ TEST_CASE("until a cancelled scan stops, the tab and the window say that it is b
     CHECK(scene.window.statusBar()->currentMessage() == "Cancelling the scan...");
 }
 
+TEST_CASE("a folder that the settings leave out is not an empty folder either") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    scene.services.preferences.setScanFilters({{test_support::toQString(scene.files)}, {}, 0, 0});
+
+    test_support::scanFolder(scene, scene.files);
+
+    CHECK(test_support::results(scene.tab("duplicates")) ==
+          doctest::Contains("Finished: 0 files, 0 bytes in " + scene.files.string() +
+                            ", without what the settings leave out"));
+}
+
 TEST_CASE("a folder that cannot be opened is not an empty folder") {
     Scene scene;
     const QWidget& tab = scene.tab("duplicates");

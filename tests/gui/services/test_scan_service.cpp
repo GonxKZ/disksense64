@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <tuple>
 #include <utility>
 
 #include <QSignalSpy>
@@ -236,6 +237,30 @@ TEST_CASE("the index only has the files that the settings let in") {
 
     CHECK(scene.end().files == 3);
     CHECK(scene.index() == std::vector<std::string>{"files/BIG.JPG", "files/big.jpg", "files/private photos/big.jpg"});
+}
+
+TEST_CASE("a scan says whether the settings may have left files out of it") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    const QString files = QString::fromStdString(scene.files.string());
+    const QString parent = QString::fromStdString(scene.folder.path().string());
+    const std::vector<std::tuple<const char*, ScanFilters, bool>> cases = {
+        {"nothing", {}, false},
+        {"a folder that begins with the same name", {{files + " of before"}, {}, 0, 0}, false},
+        {"a folder inside", {{files + "/private"}, {}, 0, 0}, true},
+        {"this folder", {{files}, {}, 0, 0}, true},
+        {"the folder where this one is", {{parent}, {}, 0, 0}, true},
+        {"the other types", {{}, {".jpg"}, 0, 0}, true},
+        {"the small files", {{}, {}, 1, 0}, true},
+        {"the large files", {{}, {}, 0, 5000}, true},
+    };
+
+    for (const auto& [leftOut, filters, expected] : cases) {
+        CAPTURE(leftOut);
+        scene.preferences.setScanFilters(filters);
+        REQUIRE(scene.scan.start(scene.request(scene.files)));
+        CHECK(scene.end(scene.finished.count()).filtered == expected);
+    }
 }
 
 TEST_CASE("the index keeps the files of every folder that has been scanned") {

@@ -20,8 +20,17 @@ TEST_CASE("a scan says how it has ended, with how many files and in which folder
     CHECK(summaryText(summaryOf(Outcome::Cancelled, 0)).toStdString() == "Cancelled: 0 files, 3.0 MB in /data/<b>?");
 }
 
+TEST_CASE("the figures of a scan say that the settings may have left files out of them") {
+    ScanSummary summary = summaryOf(ScanSummary::Outcome::Finished, 0);
+    summary.filtered = true;
+
+    CHECK(summaryText(summary).toStdString() ==
+          "Finished: 0 files, 3.0 MB in /data/<b>?, without what the settings leave out");
+}
+
 TEST_CASE("a scan that fails has no figures") {
     ScanSummary summary = summaryOf(ScanSummary::Outcome::Failed, 0);
+    summary.filtered = true;
     summary.error = "Permission denied";
 
     CHECK(summaryText(summary).toStdString() == "/data/<b>? could not be scanned: Permission denied");

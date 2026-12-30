@@ -1,5 +1,6 @@
 #include "services/scan_service.h"
 
+#include <algorithm>
 #include <atomic>
 #include <system_error>
 #include <utility>
@@ -25,18 +26,29 @@ struct ScanService::Run {
 
 static std::string systemPath(const QString& path) { return QDir::toNativeSeparators(path).toStdString(); }
 
+// How the paths inside the folder begin. Without the separator at the end, those in /data/older would look like they
+// were in /data/old
+static std::string inside(const QString& folder) { return systemPath(folder.endsWith('/') ? folder : folder + '/'); }
+
 static ScanOptions withFilters(ScanOptions options, const ScanFilters& filters) {
     options.excludePaths.clear();
-    // The scanner compares how the paths begin. Without the separator at the end, leaving out /data/old would leave
-    // out /data/older too
     for (const QString& folder : filters.excludedFolders)
-        options.excludePaths.push_back(systemPath(folder.endsWith('/') ? folder : folder + '/'));
+        options.excludePaths.push_back(inside(folder));
     options.includeExtensions.clear();
     for (const QString& type : filters.fileTypes)
         options.includeExtensions.push_back(type.toStdString());
     options.minFileSize = filters.minFileSize;
     options.maxFileSize = filters.maxFileSize;
     return options;
+}
+
+// Whether these options could leave out a file of the folder
+static bool canLeaveOut(const ScanOptions& options, const QString& folder) {
+    const std::string scanned = inside(folder);
+    return !options.includeExtensions.empty() || options.minFileSize > 0 || options.maxFileSize > 0 ||
+           std::any_of(options.excludePaths.begin(), options.excludePaths.end(), [&scanned](const std::string& path) {
+               return path.starts_with(scanned) || scanned.starts_with(path);
+           });
 }
 
 ScanService::ScanService(const std::filesystem::path& dataFolder, const Preferences& preferences, QObject* parent)
@@ -141,6 +153,7 @@ void ScanService::end(const Run& run) {
     summary.outcome = run.cancelled ? Outcome::Cancelled : run.error.isEmpty() ? Outcome::Finished : Outcome::Failed;
     summary.files = run.files;
     summary.bytes = run.bytes;
+    summary.filtered = canLeaveOut(run.request.options, run.request.folder);
     summary.ended = QDateTime::currentDateTime();
     summary.error = run.error;
 

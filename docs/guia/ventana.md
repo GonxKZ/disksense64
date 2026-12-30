@@ -38,7 +38,7 @@ Solo hay un escaneo a la vez. «Cancel Scan» lo para, y se puede pedir otro sin
 | File types | Solo entran los archivos con esas terminaciones. Vacío, todos |
 | Minimum size y Maximum size | Solo entran los archivos entre esos dos tamaños |
 
-Los cuatro últimos cuentan para los escaneos que se empiecen después de guardar. Las demás funciones que leen una carpeta por su cuenta, como «Analyze» o «Analyze Top Files», no los miran.
+Los cuatro últimos cuentan para los escaneos que se empiecen después de guardar. Si han podido dejar fuera algún archivo de la carpeta, el resultado acaba en «without what the settings leave out». La línea de «Trends» también sube o baja al cambiarlos, aunque en la carpeta no haya cambiado nada. Las demás funciones que leen una carpeta por su cuenta, como «Analyze» o «Analyze Top Files», no los miran.
 
 ### Modo seguro
 

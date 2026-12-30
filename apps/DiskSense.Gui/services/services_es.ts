@@ -59,6 +59,10 @@
         <translation>No se ha podido escanear %1: %2</translation>
     </message>
     <message>
+        <source>%1: %2 in %3, without what the settings leave out</source>
+        <translation>%1: %2 en %3, sin lo que dejan fuera los ajustes</translation>
+    </message>
+    <message>
         <source>%1: %2 in %3</source>
         <translation>%1: %2 en %3</translation>
     </message>

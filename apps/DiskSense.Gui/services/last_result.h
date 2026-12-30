@@ -24,6 +24,7 @@ struct ScanSummary {
     Outcome outcome = Outcome::Finished;
     quint64 files = 0;
     quint64 bytes = 0;
+    bool filtered = false; // The settings may have left out some files, which are not in these figures
     QDateTime ended;
     QString error;      // Why it has failed. Empty if it has not
     QStringList unread; // What could not be read, each with its reason. The scanner does not say it yet

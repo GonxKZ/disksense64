@@ -17,7 +17,7 @@ QString progressText(ScanService::State state, quint64 files, quint64 bytes);
 // Such as "Cancelled"
 QString outcomeText(ScanSummary::Outcome outcome);
 
-// Such as "Finished: 1,204 files, 3.5 MB in /data"
+// Such as "Finished: 1,204 files, 3.5 MB in /data". If the settings may have left files out, it says so
 QString summaryText(const ScanSummary& summary);
 
 #endif // SERVICES_SCAN_TEXT_H

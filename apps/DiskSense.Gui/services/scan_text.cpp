@@ -41,6 +41,7 @@ QString summaryText(const ScanSummary& summary) {
     const QString folder = printable(summary.folder);
     if (summary.outcome == ScanSummary::Outcome::Failed)
         return ScanText::tr("%1 could not be scanned: %2").arg(folder, printable(summary.error));
-    return ScanText::tr("%1: %2 in %3")
-        .arg(outcomeText(summary.outcome), amountText(summary.files, summary.bytes), folder);
+    const QString text = summary.filtered ? ScanText::tr("%1: %2 in %3, without what the settings leave out")
+                                          : ScanText::tr("%1: %2 in %3");
+    return text.arg(outcomeText(summary.outcome), amountText(summary.files, summary.bytes), folder);
 }
