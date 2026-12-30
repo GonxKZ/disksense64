@@ -109,12 +109,12 @@ void VisualizationTab::updateChart() {
         });
 }
 
-void VisualizationTab::updateMap() {
+void VisualizationTab::updateMap(const ScanSummary& summary) {
     if (m_mapTask)
         m_mapTask->cancel();
     m_mapTask = m_services.tasks.run(
         this,
-        [&index = m_services.lastResult.index(), folder = m_services.lastResult.summary()->folder](TaskControl&) {
+        [&index = m_services.lastResult.index(), folder = summary.folder](TaskControl&) {
             return mapOf(index, folder);
         },
         [this](std::unique_ptr<TreemapNode> map) { m_map->setTreemap(std::move(map)); });

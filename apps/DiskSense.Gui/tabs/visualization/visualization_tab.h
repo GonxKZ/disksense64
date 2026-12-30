@@ -20,6 +20,7 @@ class QCheckBox;
 class QComboBox;
 class QLineEdit;
 class QPushButton;
+struct ScanSummary;
 struct Services;
 
 // Draws what takes up the space: the last folder that has been scanned as a map, and the one that is chosen here as
@@ -33,7 +34,7 @@ public:
 private:
     void generate(const QString& folder);
     void updateChart();
-    void updateMap();
+    void updateMap(const ScanSummary& summary);
 
     Services& m_services;
     FolderPicker* m_folder;
