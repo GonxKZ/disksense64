@@ -63,7 +63,12 @@ static FileEntry file(size_t number) {
     const size_t folder = number / kFilesPerFolder;
     entry.fullPath = project(number / kFilesPerProject) + '/' + word(folder / 50 % 50) + '/' + word(folder % 50) + '/' +
                      kWords[random >> 20 & 7] + '_' + std::to_string(number) + '.' + kExtensions[random >> 40 & 7];
-    entry.timestamps.lastWriteTime = 133000000000000000 + random % 1000000000000000;
+    entry.sizeOnDisk = (entry.sizeLogical + 4095) / 4096 * 4096;
+    const uint64_t date = 133000000000000000 + random % 1000000000000000;
+    entry.timestamps.creationTime = date;
+    entry.timestamps.lastWriteTime = date;
+    entry.timestamps.lastAccessTime = date;
+    entry.timestamps.changeTime = date;
     entry.headTail16 = std::vector<uint8_t>(32, static_cast<uint8_t>(random));
     return entry;
 }
