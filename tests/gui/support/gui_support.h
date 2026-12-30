@@ -71,6 +71,10 @@ void waitForProgress(const QWidget& parent, const std::string& text);
 // Scans the folder as the menu does, and waits until the scan ends.
 void scanFolder(Scene& scene, const std::filesystem::path& folder);
 
+// Checks that, when this button of the tab reads a folder that cannot be opened, the tab says why. Without that, it
+// would look like an empty one.
+void checkUnreadableFolders(const char* tab, const QString& starter);
+
 // Creates a folder that takes seconds to scan or to read, although it takes up very little.
 void createSlowFolder(const std::filesystem::path& folder);
 

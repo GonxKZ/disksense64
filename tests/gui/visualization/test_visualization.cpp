@@ -80,6 +80,10 @@ TEST_CASE("writing the filter asks for nothing, and the chart changes when the p
     CHECK(QApplication::topLevelWidgets().size() == windows);
 }
 
+TEST_CASE("a folder that cannot be opened is not an empty folder") {
+    test_support::checkUnreadableFolders("visualization", "Generate Visualization");
+}
+
 TEST_CASE("the map shows the last folder that has been scanned") {
     Scene scene;
     test_support::writeFile(scene.files / "one" / "a.bin", "mine");

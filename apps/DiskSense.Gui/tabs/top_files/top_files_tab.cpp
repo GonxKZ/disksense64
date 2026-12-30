@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <vector>
 
+#include <QDir>
 #include <QDirIterator>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -13,6 +14,7 @@
 
 #include "modules/frontend/text.h"
 #include "services/follow_task.h"
+#include "services/require_folder.h"
 #include "services/services.h"
 #include "window/registry.h"
 
@@ -35,6 +37,7 @@ struct TopFiles {
 
 // With a heap that has the smallest one on top, there is no need to keep in memory more files than those that are shown
 static TopFiles findTopFiles(const QString& folder, size_t limit, TaskControl& control) {
+    requireFolder(QDir(folder).filesystemPath());
     const auto larger = [](const LargeFile& a, const LargeFile& b) { return a.size > b.size; };
     TopFiles top;
     QDirIterator it(folder, QDir::Files, QDirIterator::Subdirectories);

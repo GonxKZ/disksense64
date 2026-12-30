@@ -20,7 +20,7 @@ struct FoundFile {
     QDate changed;
 };
 
-// Every file inside the folder, or only some of them if it is cancelled
+// Every file inside the folder, or only some of them if it is cancelled. If the folder cannot be opened, it throws
 std::vector<FoundFile> readFolder(const QString& folder, TaskControl& control);
 
 // How much the files of each type take up. Only those whose name contains the filter count

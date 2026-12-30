@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include <unistd.h>
+
 #include <QApplication>
 #include <QFileDialog>
 #include <QLabel>
@@ -111,6 +113,31 @@ void scanFolder(Scene& scene, const fs::path& folder) {
     scene.window.scan(toQString(folder));
     REQUIRE(scene.services.scan.state() == ScanService::State::Scanning);
     waitUntil([&] { return scene.services.scan.state() == ScanService::State::Idle; });
+}
+
+void checkUnreadableFolders(const char* name, const QString& starter) {
+    const Scene scene;
+    const QWidget& tab = scene.tab(name);
+    QPushButton* start = button(tab, starter);
+    const auto check = [&](const fs::path& folder, const std::string& reason) {
+        CAPTURE(folder);
+        writeFolder(tab, folder);
+        start->click();
+        waitUntil([start] { return start->isEnabled(); });
+        CHECK(progress(tab) == "It has failed: " + reason);
+    };
+
+    check(scene.folder.path() / "missing", "No such file or directory");
+    writeFile(scene.folder.path() / "file", "mine");
+    check(scene.folder.path() / "file", "Not a directory");
+    // Nobody keeps root out of a folder
+    if (geteuid() == 0)
+        return;
+    const fs::path closed = scene.folder.path() / "closed";
+    fs::create_directories(closed);
+    fs::permissions(closed, fs::perms::none);
+    check(closed, "Permission denied");
+    fs::permissions(closed, fs::perms::owner_all);
 }
 
 void createSlowFolder(const fs::path& folder) {

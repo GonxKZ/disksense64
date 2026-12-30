@@ -73,6 +73,10 @@ TEST_CASE("with very many files it only shows the largest thousand") {
     CHECK(test_support::progress(scene.tab("top_files")) == "Largest files: 1,000 of 1,500");
 }
 
+TEST_CASE("a folder that cannot be opened is not an empty folder") {
+    test_support::checkUnreadableFolders("top_files", "Analyze Top Files");
+}
+
 TEST_CASE("it can be cancelled, and used again") {
     const Scene scene;
     const auto slow = scene.folder.path() / "slow";

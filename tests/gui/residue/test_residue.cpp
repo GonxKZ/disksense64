@@ -52,6 +52,10 @@ TEST_CASE("Analyze shows the name of a file as it is") {
     CHECK(analyze(scene) == doctest::Contains("[FILE] " + file.string() + " (4 bytes)"));
 }
 
+TEST_CASE("a folder that cannot be opened is not an empty folder") {
+    test_support::checkUnreadableFolders("residue", "Analyze");
+}
+
 TEST_CASE("each option changes what is found") {
     const Scene scene;
     test_support::writeFile(scene.files / "new.tmp", "mine");

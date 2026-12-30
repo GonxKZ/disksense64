@@ -9,10 +9,13 @@
 #include <QLocale>
 #include <QMap>
 
+#include "services/require_folder.h"
+
 // More rectangles than these cannot be told apart
 static const size_t filesInMap = 1000;
 
 std::vector<FoundFile> readFolder(const QString& folder, TaskControl& control) {
+    requireFolder(QDir(folder).filesystemPath());
     std::vector<FoundFile> files;
     QDirIterator it(folder, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext() && !control.cancelled()) {

@@ -1,12 +1,14 @@
 #include "services/scan_service.h"
 
 #include <atomic>
+#include <system_error>
 #include <utility>
 
 #include <QDir>
 
 #include "libs/utils/utils.h"
 #include "services/preferences.h"
+#include "services/require_folder.h"
 
 // A scan while it is in progress. The window and the thread that scans share it
 struct ScanService::Run {
@@ -113,11 +115,10 @@ void ScanService::begin(const ScanRequest& request) {
 
 void ScanService::work(Run& run) {
     const std::string folder = systemPath(run.request.folder);
-    // The scanner says nothing of a folder that it cannot open, and it would look like an empty one
-    std::error_code problem;
-    const std::filesystem::directory_iterator entries(folder, problem);
-    if (problem) {
-        run.error = QString::fromLocal8Bit(problem.message());
+    try {
+        requireFolder(folder);
+    } catch (const std::system_error& problem) {
+        run.error = QString::fromLocal8Bit(problem.what());
         return;
     }
     run.scanner.scanVolume(folder, run.request.options, [this, &run](const ScanEvent& event) {

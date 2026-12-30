@@ -24,6 +24,8 @@ Los textos salen en español si el sistema está en español, y si no, en inglé
 
 Se empieza desde la bienvenida, el menú «File», la barra, «Dashboard» o «Deduplication». Sea cual sea, la pestaña «Deduplication» enseña cómo va y cómo ha terminado: «Finished», «Cancelled» o «Failed», con los archivos que ha encontrado y lo que ocupan. La línea de abajo dice lo mismo desde cualquier pestaña.
 
+Si la carpeta no existe o no se puede abrir, el escaneo termina en «Failed» y dice el motivo. «Analyze», «Analyze Top Files» y «Generate Visualization» también lo dicen.
+
 Solo hay un escaneo a la vez. «Cancel Scan» lo para, y se puede pedir otro sin esperar a que pare. Lo que ya había leído se queda en el [índice](indice.md). La ventana se puede cerrar en cualquier momento: antes de salir cancela lo que esté haciendo.
 
 ### Ajustes

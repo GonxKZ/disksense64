@@ -15,6 +15,7 @@
 #include "modules/frontend/text.h"
 #include "modules/frontend/widgets/progress_row.h"
 #include "services/follow_task.h"
+#include "services/require_folder.h"
 #include "services/services.h"
 #include "window/registry.h"
 
@@ -94,6 +95,7 @@ void ResidueTab::analyze(const QString& folder) {
     Task* task = m_services.tasks.run(
         this,
         [folder = QDir::toNativeSeparators(folder).toStdString(), options = chosenOptions()](TaskControl&) {
+            requireFolder(folder);
             CleanupReport report = cleanup_analyze(folder, options);
             return Findings{describe(report), report.candidates.size(), report.totalSize};
         },
