@@ -20,6 +20,10 @@ struct File {
 
 static cli::ExitCode runWith(const std::vector<File>& files, const std::vector<std::string>& arguments,
                              std::ostream& out, std::ostream& err) {
+    // No scan gives a path such as "/a/." or "/a//", so an index can write it in another way
+    for (const auto& file : files)
+        REQUIRE(fs::path(file.path).lexically_normal().generic_string() == file.path);
+
     const test_support::TemporaryFolder folder;
     const auto openIndex = [&] {
         auto index = std::make_unique<LSMIndex>(folder.path().string());
@@ -151,8 +155,11 @@ TEST_CASE("Python reads the same files that there are, whatever their names") {
         for (const auto& other : pieces)
             sizes["/names/" + one + other] = sizes.size();
     }
-    for (int byte = 1; byte < 256; ++byte)
-        sizes["/bytes/" + std::string(1, static_cast<char>(byte))] = UINT64_C(1) << 53 | static_cast<uint64_t>(byte);
+    for (int byte = 1; byte < 256; ++byte) {
+        if (byte != '.' && byte != '/') // no file can have these names
+            sizes["/bytes/" + std::string(1, static_cast<char>(byte))] =
+                UINT64_C(1) << 53 | static_cast<uint64_t>(byte);
+    }
     std::vector<File> files;
     std::string truth;
     for (const auto& [path, size] : sizes) {
