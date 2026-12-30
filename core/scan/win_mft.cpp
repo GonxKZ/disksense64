@@ -105,6 +105,8 @@ static bool enumerate_mft_impl(const std::string& volumePath, std::function<void
     std::wstring root;
     root.push_back(drive);
     root += L":\\";
+    DWORD volume = 0;
+    GetVolumeInformationW(root.c_str(), nullptr, 0, &volume, nullptr, nullptr, nullptr, 0);
 
     // Reconstruct path and emit files
     std::unordered_map<ULONGLONG, std::wstring> pathCache;
@@ -145,7 +147,7 @@ static bool enumerate_mft_impl(const std::string& volumePath, std::function<void
         ULONGLONG fsize = 0;
         get_file_size_w(wfull, fsize);
         FileEntry entry;
-        entry.volumeId = 1;
+        entry.volumeId = volume;
         entry.fileId = (FileId)n.frn;
         entry.pathId = 0;
         entry.fullPath = to_utf8(wfull);
