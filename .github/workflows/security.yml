@@ -97,6 +97,8 @@ jobs:
       - name: Fail if it has found something
         env:
           RESULTS: ${{ steps.analyze.outputs.sarif-output }}
+        # With pipefail. Without it, a report that jq cannot read counts as one with nothing in it
+        shell: bash
         run: |
           jq --raw-output '.runs[].results[] | "\(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)"): \(.message.text) (\(.ruleId))"' \
             "$RESULTS"/*.sarif | tee findings.txt
