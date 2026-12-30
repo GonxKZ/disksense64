@@ -1,0 +1,6 @@
+disksense_add_test(test_actions SOURCES test_actions.cpp LIBRARIES core_actions doctest_main test_support)
+if(NOT WIN32)
+    foreach(name IN ITEMS test_actions_linux test_cut test_intruder)
+        disksense_add_test(${name} SOURCES ${name}.cpp LIBRARIES core_actions doctest_main test_support)
+    endforeach()
+endif()
