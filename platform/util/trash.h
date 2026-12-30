@@ -57,6 +57,7 @@ struct TrashPlace {
 
 // Chooses a place in the trash that is free and is not in `promised`. It is in the disk of the file if that disk has a
 // trash or admits one, and otherwise in the home. It creates the folders of the trash, unless `simulate` is true.
+// std::errc::not_supported if neither HOME nor XDG_DATA_HOME say where the home is: then there is no trash.
 std::error_code choose_in_trash(const Place& place, const std::set<std::filesystem::path>& promised, bool simulate,
                                 TrashPlace& chosen);
 #endif

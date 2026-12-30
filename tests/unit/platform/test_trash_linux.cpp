@@ -7,7 +7,6 @@
 #include <atomic>
 #include <csignal>
 #include <map>
-#include <optional>
 #include <set>
 #include <thread>
 #include <vector>
@@ -40,17 +39,28 @@ public:
 
     const fs::path& path() const { return m_folder.path(); }
     fs::path trash() const { return path() / "data/Trash"; }
+    // The rest of the list belongs to whoever runs the tests: it has what there is in the trash of the other disks
+    std::vector<TrashEntry> entries() const {
+        std::vector<TrashEntry> entries = list_trash();
+        std::erase_if(entries,
+                      [&](const TrashEntry& entry) { return !entry.trashed_path.starts_with(path().string()); });
+        return entries;
+    }
 
 private:
     TemporaryFolder m_folder;
 };
 
-std::optional<TrashEntry> findByOrigin(const fs::path& origin) {
-    for (const TrashEntry& entry : list_trash()) {
-        if (entry.original_path == origin.string())
-            return entry;
-    }
-    return std::nullopt;
+std::vector<TrashEntry> entriesFrom(const fs::path& origin) {
+    std::vector<TrashEntry> entries = list_trash();
+    std::erase_if(entries, [&](const TrashEntry& entry) { return entry.original_path != origin.string(); });
+    return entries;
+}
+
+TrashEntry entryFrom(const fs::path& origin) {
+    const std::vector<TrashEntry> entries = entriesFrom(origin);
+    REQUIRE(entries.size() == 1);
+    return entries.front();
 }
 
 std::size_t countEntries(const fs::path& folder) {
@@ -67,19 +77,18 @@ TEST_CASE("restoring does not replace the file that is now in that place") {
     writeFile(file, "old draft");
     REQUIRE(move_to_trash(file.string()));
     writeFile(file, "six months of work");
-    const auto entry = findByOrigin(file);
-    REQUIRE(entry);
+    const TrashEntry entry = entryFrom(file);
 
-    CHECK_FALSE(restore_from_trash(*entry));
+    CHECK_FALSE(restore_from_trash(entry));
 
     CHECK(readFile(file) == "six months of work");
-    CHECK(readFile(entry->trashed_path) == "old draft");
+    CHECK(readFile(entry.trashed_path) == "old draft");
 
     // It is still in the trash, so it can come back when the place is free
     fs::rename(file, home.path() / "documents/final.txt");
-    CHECK(restore_from_trash(*entry));
+    CHECK(restore_from_trash(entry));
     CHECK(readFile(file) == "old draft");
-    CHECK(list_trash().empty());
+    CHECK(home.entries().empty());
 }
 
 TEST_CASE("a link in that place is not replaced either, even if it points nowhere") {
@@ -88,13 +97,12 @@ TEST_CASE("a link in that place is not replaced either, even if it points nowher
     writeFile(file, "old");
     REQUIRE(move_to_trash(file.string()));
     fs::create_symlink("/does/not/exist", file);
-    const auto entry = findByOrigin(file);
-    REQUIRE(entry);
+    const TrashEntry entry = entryFrom(file);
 
-    CHECK_FALSE(restore_from_trash(*entry));
+    CHECK_FALSE(restore_from_trash(entry));
 
     CHECK(fs::read_symlink(file) == fs::path("/does/not/exist"));
-    CHECK(readFile(entry->trashed_path) == "old");
+    CHECK(readFile(entry.trashed_path) == "old");
 }
 
 TEST_CASE("a name with a line break cannot lead the file to another path") {
@@ -105,9 +113,8 @@ TEST_CASE("a name with a line break cannot lead the file to another path") {
     writeFile(file, "hostile");
 
     REQUIRE(move_to_trash(file.string()));
-    const auto entry = findByOrigin(file);
-    REQUIRE(entry);
-    REQUIRE(restore_from_trash(*entry));
+    const TrashEntry entry = entryFrom(file);
+    REQUIRE(restore_from_trash(entry));
 
     CHECK(readFile(file) == "hostile");
     CHECK(readFile(settings) == "mine");
@@ -119,10 +126,9 @@ TEST_CASE("it reads the notes of other programs and writes them in the same way"
     writeFile(home.trash() / "info/Canción de cuna.txt.trashinfo",
               "[Trash Info]\nPath=" + home.path().string() +
                   "/M%C3%BAsica/Canci%C3%B3n%20de%20cuna.txt\nDeletionDate=2026-01-02T03:04:05\n");
-    const auto song = findByOrigin(home.path() / "Música/Canción de cuna.txt");
-    REQUIRE(song);
-    CHECK(song->deletion_date == "2026-01-02T03:04:05");
-    REQUIRE(restore_from_trash(*song));
+    const TrashEntry song = entryFrom(home.path() / "Música/Canción de cuna.txt");
+    CHECK(song.deletion_date == "2026-01-02T03:04:05");
+    REQUIRE(restore_from_trash(song));
     CHECK(readFile(home.path() / "Música/Canción de cuna.txt") == "la la");
 
     const fs::path file = home.path() / "100%25 real ñ.txt";
@@ -132,9 +138,8 @@ TEST_CASE("it reads the notes of other programs and writes them in the same way"
     const std::string note = readFile(home.trash() / "info" / (fs::path(trashed).filename().string() + ".trashinfo"));
     CHECK(note.starts_with("[Trash Info]\nPath="));
     CHECK(note == doctest::Contains("/100%2525%20real%20%C3%B1.txt\nDeletionDate=20"));
-    const auto entry = findByOrigin(file);
-    REQUIRE(entry);
-    CHECK(restore_from_trash(*entry));
+    const TrashEntry entry = entryFrom(file);
+    CHECK(restore_from_trash(entry));
     CHECK(readFile(file) == "x");
 }
 
@@ -143,7 +148,7 @@ TEST_CASE("a path relative to the data folder, as other programs may write it, i
     writeFile(home.trash() / "files/a.txt", "a");
     writeFile(home.trash() / "info/a.txt.trashinfo",
               "[Trash Info]\nPath=folder/a.txt\nDeletionDate=2026-01-02T03:04:05\n");
-    CHECK(findByOrigin(home.path() / "data/folder/a.txt"));
+    CHECK(entriesFrom(home.path() / "data/folder/a.txt").size() == 1);
 }
 
 TEST_CASE("a note that is not to be trusted does not say where to restore") {
@@ -168,7 +173,7 @@ TEST_CASE("a note that is not to be trusted does not say where to restore") {
     writeFile(home.trash() / "files/without-note", "without-note");
 
     // They are still in the trash, so the list says it, but without an origin nothing can be restored by mistake
-    const auto entries = list_trash();
+    const auto entries = home.entries();
     CHECK(entries.size() == 9);
     for (const TrashEntry& entry : entries) {
         CAPTURE(entry.trashed_path);
@@ -185,7 +190,7 @@ TEST_CASE("of two paths in a note, the first one counts") {
     writeFile(home.trash() / "info/a.trashinfo", "[Trash Info]\nPath=" + home.path().string() +
                                                      "/first\nPath=" + home.path().string() +
                                                      "/second\nDeletionDate=2026-01-02T03:04:05\n");
-    CHECK(findByOrigin(home.path() / "first"));
+    CHECK(entriesFrom(home.path() / "first").size() == 1);
 }
 
 TEST_CASE("a date with other things in it is not shown") {
@@ -193,9 +198,8 @@ TEST_CASE("a date with other things in it is not shown") {
     writeFile(home.trash() / "files/a", "a");
     writeFile(home.trash() / "info/a.trashinfo",
               "[Trash Info]\nPath=" + home.path().string() + "/a\nDeletionDate=\x1b[2J2026-01-02T03:04:05\n");
-    const auto entry = findByOrigin(home.path() / "a");
-    REQUIRE(entry);
-    CHECK(entry->deletion_date.empty());
+    const TrashEntry entry = entryFrom(home.path() / "a");
+    CHECK(entry.deletion_date.empty());
 }
 
 TEST_CASE("a link goes to the trash, not what it points to") {
@@ -203,9 +207,8 @@ TEST_CASE("a link goes to the trash, not what it points to") {
     const fs::path broken = home.path() / "broken";
     fs::create_symlink("/does/not/exist", broken);
     REQUIRE(move_to_trash(broken.string()));
-    const auto entry = findByOrigin(broken);
-    REQUIRE(entry);
-    REQUIRE(restore_from_trash(*entry));
+    const TrashEntry entry = entryFrom(broken);
+    REQUIRE(restore_from_trash(entry));
     CHECK(fs::read_symlink(broken) == fs::path("/does/not/exist"));
 
     const fs::path file = home.path() / "file.txt";
@@ -265,8 +268,8 @@ TEST_CASE("a relative path comes back to its folder, not to the one where the pr
     fs::current_path(home.path() / "project");
     const bool moved = move_to_trash("notes.md");
     fs::current_path(home.path() / "other");
-    const auto entry = findByOrigin(home.path() / "project/notes.md");
-    const bool restored = entry && restore_from_trash(*entry);
+    const std::vector<TrashEntry> entries = entriesFrom(home.path() / "project/notes.md");
+    const bool restored = entries.size() == 1 && restore_from_trash(entries.front());
     fs::current_path(before);
 
     CHECK(moved);
@@ -307,7 +310,7 @@ TEST_CASE("many threads can send files with the same name at the same time and n
     CHECK(countEntries(home.trash() / "info") == kThreads * kFiles);
 
     int restored = 0;
-    for (const TrashEntry& entry : list_trash())
+    for (const TrashEntry& entry : home.entries())
         restored += restore_from_trash(entry) ? 1 : 0;
     CHECK(restored == kThreads * kFiles);
     int same = 0;
@@ -384,11 +387,11 @@ TEST_CASE("a file with the longest name that the disk admits also fits in the tr
         writeFile(home.path() / name, content);
         REQUIRE(move_to_trash((home.path() / name).string()));
     }
-    CHECK(list_trash().size() == 2);
-    const auto entry = findByOrigin(home.path() / name);
-    REQUIRE(entry);
-    CHECK(restore_from_trash(*entry));
-    CHECK(fs::exists(home.path() / name));
+    const std::vector<TrashEntry> entries = home.entries();
+    REQUIRE(entries.size() == 2);
+    const std::string content = readFile(entries[0].trashed_path);
+    CHECK(restore_from_trash(entries[0]));
+    CHECK(readFile(home.path() / name) == content);
 }
 
 TEST_CASE("a folder goes with everything inside") {
@@ -399,9 +402,8 @@ TEST_CASE("a folder goes with everything inside") {
     const auto before = test_support::readTree(folder);
     REQUIRE(move_to_trash(folder.string() + "/"));
     CHECK_FALSE(fs::exists(folder));
-    const auto entry = findByOrigin(folder);
-    REQUIRE(entry);
-    REQUIRE(restore_from_trash(*entry));
+    const TrashEntry entry = entryFrom(folder);
+    REQUIRE(restore_from_trash(entry));
     CHECK(test_support::readTree(folder) == before);
 }
 
@@ -413,7 +415,7 @@ TEST_CASE("what is in the trash cannot be sent to the trash, because it would fo
     REQUIRE(move_to_trash(file.string(), &trashed));
     CHECK_FALSE(move_to_trash(trashed));
     CHECK_FALSE(move_to_trash(home.trash().string()));
-    CHECK(findByOrigin(file));
+    CHECK(entriesFrom(file).size() == 1);
 }
 
 TEST_CASE("in another disk it uses the trash that the administrator has prepared, if it is well done") {
@@ -493,6 +495,22 @@ TEST_CASE("a disk that comes from somebody else cannot restore outside itself") 
     CHECK(originOf("summer/new/a.desktop").empty());
 }
 
+TEST_CASE("if a file cannot come back, the folder that was created for it goes away") {
+    const Home home;
+    const fs::path file = home.path() / "a.txt";
+    writeFile(file, "x");
+    REQUIRE(move_to_trash(file.string()));
+    TrashEntry entry = entryFrom(file);
+    // It is in another disk, and this function does not copy
+    const fs::path folder = "/dev/shm/disksense64-test-" + std::to_string(getpid());
+    entry.original_path = (folder / "inside/a.txt").string();
+
+    CHECK_FALSE(restore_from_trash(entry));
+
+    CHECK_FALSE(fs::exists(folder));
+    CHECK(readFile(entry.trashed_path) == "x");
+}
+
 TEST_CASE("a file of another disk goes to the trash of that disk") {
     const Home home;
     char pattern[] = "/dev/shm/disksense64-test-XXXXXX";
@@ -515,9 +533,10 @@ TEST_CASE("a file of another disk goes to the trash of that disk") {
         const std::string note = readFile(trash / "info" / (name + ".trashinfo"));
         CHECK(note == doctest::Contains("Path=" + folder.filename().string() + "/usb.txt\n"));
 
-        const auto entry = findByOrigin(file);
-        CHECK(entry);
-        CHECK((entry && restore_from_trash(*entry)));
+        const std::vector<TrashEntry> entries = entriesFrom(file);
+        CHECK(entries.size() == 1);
+        for (const TrashEntry& entry : entries)
+            CHECK(restore_from_trash(entry));
         CHECK(readFile(file) == "x");
     }
 

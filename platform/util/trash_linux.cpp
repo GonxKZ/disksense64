@@ -273,7 +273,7 @@ std::error_code choose_in_trash(const Place& place, const std::set<fs::path>& pr
         return error;
     const TrashFolder home = home_trash();
     if (home.path.empty())
-        return std::make_error_code(std::errc::no_such_file_or_directory);
+        return std::make_error_code(std::errc::not_supported);
     // It already has a note, which says where it comes from. A second one would only say that it was in the trash.
     if (is_in_trash(place))
         return std::make_error_code(std::errc::operation_not_permitted);

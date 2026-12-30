@@ -36,7 +36,7 @@ std::error_code write_note(const fs::path& note, std::string_view text) {
 void remove_note(const fs::path& note) {
     Place place;
     if (!Place::open(note, place))
-        remove_name(place);
+        discard(place);
 }
 
 bool restore_from_trash(const TrashEntry& entry, std::string* restored_path) {
@@ -47,10 +47,13 @@ bool restore_from_trash(const TrashEntry& entry, std::string* restored_path) {
     FileStatus status;
     if (original.empty() || Place::open(trashed, from) || from.look(status))
         return false;
+    const std::vector<fs::path> created = missing_folders(original);
     std::error_code error;
     fs::create_directories(original.parent_path(), error);
-    if (error || Place::open(original, to) || move_without_replacing(from, to))
+    if (error || Place::open(original, to) || move_without_replacing(from, to)) {
+        remove_empty_folders(created);
         return false;
+    }
     remove_note(trash_note(trashed));
     if (restored_path)
         *restored_path = path_to_utf8(to.path());
