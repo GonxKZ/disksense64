@@ -1,0 +1,8 @@
+apps/DiskSense.Gui/*restore*dialog.cpp restore_from_trash 1
+core/cleanup/cleanup.cpp move_to_trash 1
+core/cleanup/cleanup.cpp remove 2
+core/cleanup/cleanup.cpp rename 2
+core/cleanup/secure_delete.cpp DeleteFileW 1
+core/cleanup/secure_delete.cpp SetEndOfFile 1
+core/cleanup/secure_delete.cpp ftruncate 1
+core/cleanup/secure_delete.cpp unlink 1
