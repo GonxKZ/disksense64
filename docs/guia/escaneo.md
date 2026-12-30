@@ -15,6 +15,7 @@ En la consola se lanza con `DiskSense.Cli scan CARPETA`, que al acabar dice cuá
 | Otro disco montado dentro, o una carpeta de red | No entra. Para verlo hay que elegir esa carpeta. |
 | `/proc` y `/sys` | No entra. Ahí Linux enseña cómo está el equipo, y no hay nada que ocupe disco. |
 | Una tubería o un dispositivo | Lo pasa por alto. |
+| Los archivos del propio programa, en `~/.local/share/disksense64` | Los cuenta, pero no los abre, así que no llevan firma. |
 
 En Linux da igual lo larga que sea la ruta, lo honda que esté la carpeta y qué caracteres lleve el nombre.
 

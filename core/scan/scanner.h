@@ -73,6 +73,8 @@ public:
     // Scan a folder and give each of its files to the callback, in this same thread. What the callback throws comes
     // out of here. If a file cannot be read, the callback does not receive it and the report names it.
     //
+    // The files of platform::data_folder(), such as the index, come without hashes because opening them is not safe.
+    //
     // A scanner does one scan at a time. If it is busy, the report says so and nothing is read.
     ScanReport scanVolume(const std::string& volumePath, const ScanOptions& options,
                           std::function<void(const ScanEvent&)> callback);

@@ -8,6 +8,7 @@
 #include "libs/chash/blake3.h"
 #include "libs/utils/file_handle.h"
 #include "libs/utils/utils.h"
+#include "platform/util/paths.h"
 #ifdef _WIN32
 #include "win_mft.h"
 #endif
@@ -91,6 +92,31 @@ private:
     Texts m_paths;
 };
 
+using Identity = std::pair<VolumeId, FileId>;
+
+// The folder where the programs keep the index and the files in it, or nothing if there is no such folder.
+//
+// The scan counts these files but does not open them, not even by another name. SQLite locks the index while a program
+// writes in it, and in Linux a program loses its locks on a file when any of its threads closes that file. Then another
+// program could write at the same time:
+// https://www.sqlite.org/howtocorrupt.html#_posix_advisory_locks_canceled_by_a_separate_thread_doing_close_
+std::set<Identity> findIndex(const std::string& path) {
+    std::set<Identity> found;
+    OpenFolder folder(true);
+    std::error_code error = folder.open(path, true);
+    if (error)
+        return found;
+    found.insert(folder.identity());
+    std::string name;
+    while (folder.next(name, error)) {
+        OpenFolder::Kind kind;
+        FileEntry entry;
+        if (!folder.describe(kind, entry) && kind == OpenFolder::Kind::File)
+            found.insert({entry.volumeId, entry.fileId});
+    }
+    return found;
+}
+
 // One scan, from the beginning to the end
 class Walk {
 public:
@@ -157,11 +183,15 @@ private:
                 m_report.notEntered.push_back(path);
             return;
         }
+        const Identity identity = folder.identity();
         if (isRoot)
-            m_volume = folder.identity().first;
+            m_volume = identity.first;
         // Only a link can lead twice to the same folder
-        if (m_options.followReparsePoints && !m_entered.insert(folder.identity()).second)
+        if (m_options.followReparsePoints && !m_entered.insert(identity).second)
             return;
+        if (m_index.empty()) // the first scan of all creates it while it goes on
+            m_index = findIndex(m_indexFolder);
+        m_isIndexFolder = m_index.contains(identity);
 
         std::string name;
         while (folder.next(name, error)) {
@@ -196,10 +226,14 @@ private:
         }
     }
 
+    bool isIndex(const FileEntry& file) const {
+        return m_isIndexFolder || m_index.contains({file.volumeId, file.fileId});
+    }
+
     std::error_code addHashes(const OpenFolder& folder, FileEntry& entry) {
         const uint64_t size = entry.sizeLogical;
         std::error_code error;
-        if (size == 0 || (!m_options.computeHeadTail && !m_options.computeFullHash))
+        if (size == 0 || (!m_options.computeHeadTail && !m_options.computeFullHash) || isIndex(entry))
             return error;
         const FileHandle file = folder.openFile(error);
 
@@ -259,8 +293,11 @@ private:
 
     ScanReport m_report;
     std::vector<std::string> m_pending; // The folders that it has seen and has not read
-    std::set<std::pair<VolumeId, FileId>> m_entered;
+    std::set<Identity> m_entered;
     VolumeId m_volume = 0;
+    const std::string m_indexFolder = toText(platform::data_folder());
+    std::set<Identity> m_index;
+    bool m_isIndexFolder = false; // the one that it is reading
     std::vector<uint8_t> m_buffer;
 };
 

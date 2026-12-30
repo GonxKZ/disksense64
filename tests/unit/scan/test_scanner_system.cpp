@@ -9,8 +9,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "libs/utils/file_handle.h"
 #include "tests/unit/scan/scan_support.h"
 
+namespace fs = std::filesystem;
 using State = ScanReport::State;
 using test_support::scanFolder;
 using test_support::TemporaryFolder;
@@ -115,7 +117,7 @@ TEST_CASE("without hashes there is no need to open the files") {
     options.computeHeadTail = false;
 
     CHECK(scanFolder(folder.path(), options).report.files == 200);
-    CHECK(system.opens == 1); // the folder
+    CHECK(system.opens == 2); // the folder, and the one of the index
     CHECK(system.reads == 0);
 }
 
@@ -126,7 +128,7 @@ TEST_CASE("each file costs one question, one opening and one reading") {
 
     CHECK(scanFolder(folder.path()).report.files == 200);
     CHECK(system.looks == 200);
-    CHECK(system.opens == 201); // with the folder
+    CHECK(system.opens == 202); // with the folder and the one of the index
     CHECK(system.reads == 200);
 }
 
@@ -238,10 +240,75 @@ TEST_CASE("a file of somebody else is read too, although it is not possible to h
     CHECK(scan.files.at("file").headTail16);
 }
 
+// The lock that SQLite puts on the index while it writes in it
+static FileHandle lockWhole(const fs::path& path) {
+    FileHandle file(open(path.c_str(), O_RDWR | O_CLOEXEC));
+    struct flock lock{};
+    lock.l_type = F_WRLCK;
+    REQUIRE(fcntl(file.get(), F_SETLK, &lock) == 0);
+    return file;
+}
+
+// Whether another program would find the file locked. That lock does not stop its own program, except when it asks for
+// this other kind.
+static bool isLocked(const fs::path& path) {
+    const FileHandle file(open(path.c_str(), O_RDWR | O_CLOEXEC));
+    struct flock lock{};
+    lock.l_type = F_WRLCK;
+    REQUIRE(fcntl(file.get(), F_OFD_GETLK, &lock) == 0);
+    return lock.l_type != F_UNLCK;
+}
+
+TEST_CASE("the index counts, but it is not opened, because closing it would take off its lock") {
+    TemporaryFolder home;
+    test_support::setVariable("XDG_DATA_HOME", (home.path() / "data").string());
+    const fs::path index = home.path() / "data" / "disksense64" / "index.sqlite";
+    writeFile(index, std::string(5000, 'i'));
+    writeFile(home.path() / "photo.jpg", "a photo");
+    fs::create_hard_link(index, home.path() / "hard link");
+    fs::create_symlink(index, home.path() / "link");
+    const FileHandle locked = lockWhole(index);
+    ScanOptions options;
+    options.computeFullHash = true;
+    options.followReparsePoints = true;
+
+    const auto scan = scanFolder(home.path(), options);
+
+    CHECK(isLocked(index));
+    CHECK(scan.report.state == State::Completed);
+    CHECK(scan.report.files == 4);
+    CHECK(scan.files.at("photo.jpg").contentHash);
+    for (const char* name : {"data/disksense64/index.sqlite", "hard link", "link"}) {
+        CAPTURE(name);
+        CHECK(scan.files.at(name).sizeLogical == 5000);
+        CHECK_FALSE(scan.files.at(name).headTail16);
+        CHECK_FALSE(scan.files.at(name).contentHash);
+    }
+}
+
+TEST_CASE("the first scan of all does not open the index that it creates") {
+    TemporaryFolder home;
+    test_support::setVariable("XDG_DATA_HOME", (home.path() / "data").string());
+    const fs::path index = home.path() / "data" / "disksense64" / "index.sqlite";
+    fs::create_directory(home.path() / "data");
+    writeFile(home.path() / "photo.jpg", "a photo");
+    FileHandle locked;
+
+    const ScanReport report = Scanner().scanVolume(home.path().string(), {}, [&](const ScanEvent&) {
+        if (locked.isValid())
+            return;
+        writeFile(index, "the index");
+        locked = lockWhole(index);
+    });
+
+    CHECK(isLocked(index));
+    CHECK(report.files == 2);
+}
+
 TEST_CASE("cancelling does not wait for the end of a big file") {
     TemporaryFolder folder;
     writeFile(folder.path() / "film.mkv", "");
-    std::filesystem::resize_file(folder.path() / "film.mkv", uint64_t{100} << 30);
+    fs::resize_file(folder.path() / "film.mkv", uint64_t{100} << 30);
     Scanner scanner;
     ChangedSystem system;
     system.read = [&] {

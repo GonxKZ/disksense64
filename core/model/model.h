@@ -58,7 +58,9 @@ struct FileEntry {
     FileAttributes attributes;
     FileTimestamps timestamps;
 
-    // Signatures
+    // Signatures, if somebody asked for them. An empty file has none, and neither do the ones of the programs, such as
+    // the index: see Scanner::scanVolume()
+
     // Hash of the size, the first 16 KiB and the last 16 KiB. Two files with different ones are different, but two
     // files with the same one can differ in the middle
     std::optional<std::vector<uint8_t>> headTail16;
