@@ -1,0 +1,24 @@
+test_scan_service	apps/DiskSense.Gui/services/scan_service.cpp	s/    if \(!m_next\)\n        emit stateChanged/    emit stateChanged/	scan: it says that it is idle between a scan and the next one
+test_scan_service	apps/DiskSense.Gui/services/scan_service.cpp	s/    m_next\.reset\(\);\n//	scan: cancelling twice does not give up the scan that waits
+test_scan_service	apps/DiskSense.Gui/services/scan_service.cpp	s/ \|\| m_next\)/)/	scan: a third scan takes the place of the one that waits
+test_scan_service	apps/DiskSense.Gui/services/scan_service.cpp	s/        requireFolder\(folder\);\n//	scan: a folder that is not there is an empty one
+test_scan_service	apps/DiskSense.Gui/services/scan_service.cpp	s/ \|\| options\.maxFileSize > 0//	scan: the large files that are left out are not told
+test_scan_service	apps/DiskSense.Gui/services/scan_service.cpp	s/!options\.includeExtensions\.empty\(\) \|\| //	scan: the types that are left out are not told
+test_residue	apps/DiskSense.Gui/tabs/residue/residue_tab.cpp	s/            requireFolder\(folder\);\n//	residue: a folder that is not there is an empty one
+test_top_files	apps/DiskSense.Gui/tabs/top_files/top_files_tab.cpp	s/    requireFolder\(QDir\(folder\)\.filesystemPath\(\)\);\n//	top files: a folder that is not there is an empty one
+test_visualization	apps/DiskSense.Gui/tabs/visualization/folder_charts.cpp	s/    requireFolder\(QDir\(folder\)\.filesystemPath\(\)\);\n//	charts: a folder that is not there is an empty one
+test_residue	apps/DiskSense.Gui/services/require_folder.cpp	s/if \(problem\)/if (problem \&\& problem != std::errc::permission_denied)/	a folder that nobody can open is an empty one
+test_duplicates	apps/DiskSense.Gui/tabs/duplicates/duplicates_tab.cpp	s/    if \(m_showsScan\)\n        m_results->progress\(\)->setText/    m_results->progress()->setText/	duplicates: the progress of a scan of another tab is shown here
+test_duplicates	apps/DiskSense.Gui/tabs/duplicates/duplicates_tab.cpp	s/    m_find->setEnabled\(true\);\n//	duplicates: Find Duplicates stays off after a scan
+test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/ \&\& m_preferences\.setLanguage\(m_language->currentData\(\)\.toString\(\)\) \&\&/ \&\& (m_preferences.setLanguage(m_language->currentData().toString()), true) \&\&/	settings dialog: it closes although the language could not be saved
+test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/m_preferences\.setStartFolder\(startFolder\)\)\)/(m_preferences.setStartFolder(startFolder), true)))/	settings dialog: it closes although the directory could not be saved
+test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/ \&\& m_preferences\.setLanguage\(m_language->currentData\(\)\.toString\(\)\) \&\&/ \&\&/	settings dialog: the language that is chosen is not saved
+test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/m_preferences\.setStartFolder\(startFolder\)\)\)/true))/	settings dialog: the directory that is chosen is not saved
+test_preferences	apps/DiskSense.Gui/services/preferences.cpp	s/!= QSettings::AccessError/== QSettings::NoError/	settings: a file with a line that nobody understands can never be saved
+test_preferences	apps/DiskSense.Gui/services/preferences.cpp	s/        emit changed\(\);\n//	settings: nobody hears of a change
+test_welcome	apps/DiskSense.Gui/dialogs/welcome/welcome_dialog.cpp	s/    m_preferences\.setStartFolder\(folder\);\n//	welcome: it does not remember the folder
+test_page_check	tests/gui/support/page_check.cpp	s/checkText\(widget, line\.remove\(time\)\);/line.remove(time);/	common check: it does not read the panels
+test_registry	apps/DiskSense.Gui/window/registry.h	s/return a\.position < b\.position;/return a.position > b.position;/	registry: the other way round
+test_registry	apps/DiskSense.Gui/window/registry.h	s/        std::sort\(entries\.begin\(\), entries\.end\(\),\n.*\n//	registry: in any order
+test_window	modules/frontend/widgets/progress_row.cpp	s/    m_text->setSizePolicy\(QSizePolicy::Ignored, QSizePolicy::Preferred\);\n//	line of progress: a long name widens the window
+test_folder_picker,test_duplicates,test_residue,test_top_files,test_visualization,test_welcome,test_settings	modules/frontend/widgets/folder_picker.cpp	s/    connect\(m_edit, \&QLineEdit::textChanged, this, \[this\] \{ emit folderChanged\(folder\(\)\); \}\);\n//	folder: the signal that nobody hears is gone

@@ -1,0 +1,147 @@
+# Only for the review of #6. The branch goes away when its log has been read
+name: Review of P07
+
+on:
+  push:
+    branches: [tmp/P07-review]
+
+permissions:
+  contents: read
+
+env:
+  CC: gcc-15
+  CXX: g++-15
+
+jobs:
+  space:
+    name: In a folder with a space, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: this change, ref: tmp/P07-review }
+          - { what: main branch, ref: 2599afccf69ed28d76de157a6643f87ef64d73d5 }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: my projects/disksense64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: my projects/disksense64
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      - run: cmake --preset gui
+      - run: cmake --build --preset gui
+      - run: ctest --preset gui --parallel 4
+      - name: The same with quotes in the command
+        if: ${{ !cancelled() && matrix.what == 'this change' }}
+        run: |
+          git apply review/quotes.patch
+          ctest --preset gui --parallel 4 -R 'catalogue|translations'
+
+  faults:
+    name: Faults, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      - run: cmake --preset gui
+      - run: cmake --build --preset gui > build/build.txt || { tail -50 build/build.txt; exit 1; }
+      - env:
+          PART: ${{ matrix.part }}
+        run: |
+          split --number="l/$PART/3" review/mutations.txt > build/part.txt
+          review/mutate.sh build/part.txt
+
+  random:
+    name: At random, ${{ matrix.preset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: asan, seeds: 40, first: 1 }
+          - { preset: gui, seeds: 120, first: 1001 }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }} --target test_monkey
+      - env:
+          PRESET: ${{ matrix.preset }}
+          SEEDS: ${{ matrix.seeds }}
+          FIRST: ${{ matrix.first }}
+        run: |
+          failed=0
+          for part in 0 1 2 3; do
+            MONKEY_FIRST=$((FIRST + part * SEEDS)) MONKEY_COUNT=$SEEDS timeout 1500 \
+              cmake -D "SANDBOX=$PWD/build/monkey-$part" -P cmake/run_isolated.cmake -- \
+              "$PWD/build/$PRESET/bin/test_monkey" > "build/monkey-$part.txt" 2>&1 &
+            pids[part]=$!
+          done
+          for part in 0 1 2 3; do
+            wait "${pids[part]}" || { failed=1; echo "part $part failed"; }
+            echo "part $part: $(grep -c '^seed' "build/monkey-$part.txt") seeds"
+            grep -v '^seed' "build/monkey-$part.txt" | sort | uniq -c | sort -rn | head -60
+            tail -60 "build/monkey-$part.txt"
+          done
+          exit "$failed"
+
+  proposal:
+    name: What the review proposes
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh sshfs strace
+      - run: cmake --preset gui
+      - run: cmake --build --preset gui > build/build.txt || { tail -50 build/build.txt; exit 1; }
+      - name: Restore Defaults
+        run: cmake -D "SANDBOX=$PWD/build/defaults" -P cmake/run_isolated.cmake -- "$PWD/build/gui/bin/defaults"
+      - name: A path in a folder that does not answer
+        run: review/frozen_folder.sh "$PWD/build/gui/bin/typing"
+      - name: With the patches
+        if: ${{ !cancelled() }}
+        run: |
+          git apply review/quotes.patch review/tests.patch
+          cmake --build --preset gui > build/build.txt || { grep -A5 error build/build.txt; exit 1; }
+          ctest --preset gui --parallel 4 | tail -30
+      - name: The same path with the patches
+        if: ${{ !cancelled() }}
+        run: review/frozen_folder.sh "$PWD/build/gui/bin/typing"
+      - name: Faults with the patches
+        if: ${{ !cancelled() }}
+        run: review/mutate.sh review/again.txt
+
+  repeat:
+    name: Many times, and a new tab
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xargs --arg-file=.github/apt-packages.txt .github/scripts/install-packages.sh
+      - run: cmake --preset gui
+      - run: cmake --build --preset gui > build/build.txt || { tail -50 build/build.txt; exit 1; }
+      - name: Twenty times, with twice as many tests as processors
+        run: ctest --preset gui -L gui -E test_monkey --parallel 12 --repeat until-fail:20 > build/repeat.txt || code=$?; tail -40 build/repeat.txt; exit "${code:-0}"
+      - name: A new tab, as the guide says
+        if: ${{ !cancelled() }}
+        run: review/new_tab.sh

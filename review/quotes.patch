@@ -1,0 +1,40 @@
+diff --git a/tests/gui/translations/check_catalogue.cmake b/tests/gui/translations/check_catalogue.cmake
+index e39ed4f..3c9dba5 100644
+--- a/tests/gui/translations/check_catalogue.cmake
++++ b/tests/gui/translations/check_catalogue.cmake
+@@ -18,9 +18,11 @@ file(READ ${copy} texts)
+ string(REGEX MATCHALL "<source>[^<]*</source>[^<]*<translation type=\"unfinished\"" missing "${texts}")
+ if(missing)
+     string(REGEX REPLACE ";?<source>([^<]*)</source>[^<]*<translation type=\"unfinished\"" "\n  \\1" missing "${missing}")
+-    list(JOIN update " " update)
++    # With quotes, because the folder of the project may have a space in its name
++    list(APPEND update ${FOLDER}/${name}_es.ts)
++    list(JOIN update "\" \"" update)
+     message(FATAL_ERROR "There is no Spanish for:${missing}\n"
+         "This command adds it to the catalogue, for somebody to translate it there:\n"
+-        "  ${update} ${FOLDER}/${name}_es.ts"
++        "  \"${update}\""
+     )
+ endif()
+diff --git a/tests/gui/translations/test_check_catalogue.cmake b/tests/gui/translations/test_check_catalogue.cmake
+index f630b53..cbdfdd8 100644
+--- a/tests/gui/translations/test_check_catalogue.cmake
++++ b/tests/gui/translations/test_check_catalogue.cmake
+@@ -3,14 +3,15 @@
+ #
+ #   cmake -D LUPDATE=<program> -P test_check_catalogue.cmake
+ 
+-set(folder ${CMAKE_CURRENT_BINARY_DIR}/apps/notes)
++# With a space, because the folder of the project may have one
++set(folder "${CMAKE_CURRENT_BINARY_DIR}/my apps/notes")
+ file(WRITE ${folder}/notes_tab.cpp "QString title() { return NotesTab::tr(\"My notes\"); }\n")
+ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/sources.txt "${folder}/notes_tab.cpp\n")
+ set(check ${CMAKE_COMMAND} -D LUPDATE=${LUPDATE} -D SOURCES=${CMAKE_CURRENT_BINARY_DIR}/sources.txt
+     -D FOLDER=${folder} -P ${CMAKE_CURRENT_LIST_DIR}/check_catalogue.cmake)
+ 
+ execute_process(COMMAND ${check} RESULT_VARIABLE result ERROR_VARIABLE said)
+-if(result EQUAL 0 OR NOT said MATCHES "There is no Spanish for:[ \n]*My notes\n.*\n +([^\n]*lupdate [^\n]*)\n")
++if(result EQUAL 0 OR NOT said MATCHES "There is no Spanish for:[ \n]*My notes\n.*\n +([^\n]*lupdate\" [^\n]*)\n")
+     message(FATAL_ERROR "It ended with ${result} and it said: ${said}")
+ endif()
+ set(command ${CMAKE_MATCH_1})

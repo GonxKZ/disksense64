@@ -1,0 +1,199 @@
+diff --git a/modules/frontend/include/modules/frontend/widgets/folder_picker.h b/modules/frontend/include/modules/frontend/widgets/folder_picker.h
+index 2e4fa33..639910c 100644
+--- a/modules/frontend/include/modules/frontend/widgets/folder_picker.h
++++ b/modules/frontend/include/modules/frontend/widgets/folder_picker.h
+@@ -32,9 +32,6 @@ public:
+     // Gives the folder to use(). If there is none, it asks for it first
+     void withFolder(const UseFolder& use);
+ 
+-signals:
+-    void folderChanged(const QString& folder);
+-
+ private:
+     void ask(const UseFolder& use);
+ 
+diff --git a/modules/frontend/widgets/folder_picker.cpp b/modules/frontend/widgets/folder_picker.cpp
+index 564c393..bc4dc69 100644
+--- a/modules/frontend/widgets/folder_picker.cpp
++++ b/modules/frontend/widgets/folder_picker.cpp
+@@ -32,7 +32,6 @@ FolderPicker::FolderPicker(const QString& start, QWidget* parent)
+     layout->addWidget(m_edit, 1);
+     layout->addWidget(browse);
+ 
+-    connect(m_edit, &QLineEdit::textChanged, this, [this] { emit folderChanged(folder()); });
+     connect(browse, &QPushButton::clicked, this, [this] { ask([](const QString&) {}); });
+ }
+ 
+diff --git a/tests/gui/duplicates/test_duplicates.cpp b/tests/gui/duplicates/test_duplicates.cpp
+index f7ac7c5..0850f3d 100644
+--- a/tests/gui/duplicates/test_duplicates.cpp
++++ b/tests/gui/duplicates/test_duplicates.cpp
+@@ -56,6 +56,9 @@ TEST_CASE("a scan of another tab is not shown here") {
+     test_support::writeFile(scene.files / "one.bin", "mine");
+ 
+     REQUIRE(scene.services.scan.start({test_support::toQString(scene.files), "automation"}));
++    // What its clock does if the scan takes long
++    emit scene.services.scan.progressed(7, 7);
++    CHECK(test_support::progress(scene.tab("duplicates")) == "Ready");
+     test_support::waitUntil([&] { return scene.services.scan.state() == ScanService::State::Idle; });
+ 
+     CHECK(test_support::results(scene.tab("duplicates")) == "");
+@@ -158,7 +161,7 @@ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish
+         button(tab, "Find Duplicates")->click();
+         test_support::waitUntil([&] { return button(tab, "Find Duplicates")->isEnabled(); });
+     };
+-    const auto report = test_support::checkTab("duplicates", useIt, {.readLater = {"Min size (KB):"}});
++    const auto report = test_support::checkTab("duplicates", useIt, {.readLater = {"Directory:", "Min size (KB):"}});
+ 
+     CHECK(report.problems == "");
+     // The folder and its button, the size, the box that watches, the three actions and the panel
+diff --git a/tests/gui/residue/test_residue.cpp b/tests/gui/residue/test_residue.cpp
+index 242ae56..e48a766 100644
+--- a/tests/gui/residue/test_residue.cpp
++++ b/tests/gui/residue/test_residue.cpp
+@@ -96,7 +96,7 @@ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish
+         test_support::waitUntil([&] { return button(tab, "Analyze")->isEnabled(); });
+     };
+     const auto report = test_support::checkTab(
+-        "residue", useIt, {.readLater = {"Extensions:", "Older than (days):", "Remove Empty Directories"}});
++        "residue", useIt, {.readLater = {"Directory:", "Extensions:", "Older than (days):", "Remove Empty Directories"}});
+ 
+     CHECK(report.problems == "");
+     CHECK(report.controls == 9);
+diff --git a/tests/gui/settings/test_settings.cpp b/tests/gui/settings/test_settings.cpp
+index 09cd3b8..b5ee53f 100644
+--- a/tests/gui/settings/test_settings.cpp
++++ b/tests/gui/settings/test_settings.cpp
+@@ -84,6 +84,20 @@ TEST_CASE("the dialog shows what was chosen, and forgets it with Restore Default
+     CHECK(preferences.scanFilters().maxFileSize == 0);
+ }
+ 
++TEST_CASE("the language and the directory that are chosen are saved") {
++    const Scene scene;
++    const Settings settings(scene);
++    auto& language = settings.field<QComboBox>("Language:");
++    language.setCurrentIndex(language.findData("es"));
++    test_support::writeFolder(*settings.dialog, "/data/photos");
++
++    settings.press(QDialogButtonBox::Ok);
++
++    CHECK_FALSE(settings.dialog->isVisible());
++    CHECK(scene.services.preferences.language().toStdString() == "es");
++    CHECK(scene.services.preferences.startFolder().toStdString() == "/data/photos");
++}
++
+ TEST_CASE("cancelling changes nothing") {
+     const Scene scene;
+     const Settings settings(scene);
+@@ -133,14 +147,24 @@ TEST_CASE("if the settings cannot be saved, the dialog says it and stays open, a
+     // Where there is a folder, not even root can write a file
+     std::filesystem::create_directories(file);
+     const Settings settings(scene);
+-
+-    settings.field<QLineEdit>("File types:").setText(".jpg");
++    const Preferences& preferences = scene.services.preferences;
++    const QString language = preferences.language();
++    const QString startFolder = preferences.startFolder();
++
++    SUBCASE("the type of file") { settings.field<QLineEdit>("File types:").setText(".jpg"); }
++    SUBCASE("the language") {
++        auto& choices = settings.field<QComboBox>("Language:");
++        choices.setCurrentIndex(choices.findData("es"));
++    }
++    SUBCASE("the directory") { test_support::writeFolder(*settings.dialog, "/data/photos"); }
+     settings.press(QDialogButtonBox::Ok);
+ 
+     CHECK(settings.dialog->isVisible());
+     CHECK(settings.says("The settings could not be saved in " + test_support::toQString(file)));
+     settings.press(QDialogButtonBox::Cancel);
+-    CHECK(scene.services.preferences.scanFilters().fileTypes.isEmpty());
++    CHECK(preferences.scanFilters().fileTypes.isEmpty());
++    CHECK(preferences.language() == language);
++    CHECK(preferences.startFolder() == startFolder);
+ }
+ 
+ TEST_CASE("a folder can be taken out of the list, and none can be there twice") {
+@@ -171,7 +195,7 @@ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish
+     const auto report = test_support::checkDialog(
+         "settings", useIt,
+         {.data = {"Español", "English"},
+-         .readLater = {"Language:", "Excluded directories", "File types:", "Minimum size:", "Maximum size:"}});
++         .readLater = {"Language:", "Directory:", "Excluded directories", "File types:", "Minimum size:", "Maximum size:"}});
+ 
+     CHECK(report.problems == "");
+     CHECK(report.controls == 12);
+diff --git a/tests/gui/top_files/test_top_files.cpp b/tests/gui/top_files/test_top_files.cpp
+index 22eae89..af92da5 100644
+--- a/tests/gui/top_files/test_top_files.cpp
++++ b/tests/gui/top_files/test_top_files.cpp
+@@ -100,7 +100,7 @@ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish
+         button(tab, "Analyze Top Files")->click();
+         test_support::waitUntil([&] { return button(tab, "Analyze Top Files")->isEnabled(); });
+     };
+-    const auto report = test_support::checkTab("top_files", useIt);
++    const auto report = test_support::checkTab("top_files", useIt, {.readLater = {"Directory:"}});
+ 
+     CHECK(report.problems == "");
+     CHECK(report.controls == 4);
+diff --git a/tests/gui/visualization/test_visualization.cpp b/tests/gui/visualization/test_visualization.cpp
+index 0b18775..00bb650 100644
+--- a/tests/gui/visualization/test_visualization.cpp
++++ b/tests/gui/visualization/test_visualization.cpp
+@@ -100,13 +100,14 @@ TEST_CASE("the map shows the last folder that has been scanned") {
+ }
+ 
+ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+-    const auto report = test_support::checkTab("visualization", [](Scene& scene, QWidget& tab) {
++    const auto useIt = [](Scene& scene, QWidget& tab) {
+         test_support::writeFile(scene.files / "a.jpg", "mine");
+         test_support::checkBox(tab, "Show Sunburst")->click();
+         test_support::writeFolder(tab, scene.files);
+         test_support::button(tab, "Generate Visualization")->click();
+         test_support::waitUntil([&] { return chartOf(tab).count() == 1; });
+-    });
++    };
++    const auto report = test_support::checkTab("visualization", useIt, {.readLater = {"Directory:"}});
+ 
+     CHECK(report.problems == "");
+     CHECK(report.controls == 6);
+diff --git a/tests/gui/welcome/test_welcome.cpp b/tests/gui/welcome/test_welcome.cpp
+index 5bb77fa..cfe2e4f 100644
+--- a/tests/gui/welcome/test_welcome.cpp
++++ b/tests/gui/welcome/test_welcome.cpp
+@@ -62,7 +62,7 @@ TEST_CASE("if its box cannot be saved, the window says it") {
+ }
+ 
+ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+-    const auto report = test_support::checkDialog("welcome");
++    const auto report = test_support::checkDialog("welcome", {}, {.readLater = {"Directory:"}});
+ 
+     CHECK(report.problems == "");
+     CHECK(report.controls == 5);
+diff --git a/tests/unit/frontend/test_folder_picker.cpp b/tests/unit/frontend/test_folder_picker.cpp
+index 985c0d4..d950932 100644
+--- a/tests/unit/frontend/test_folder_picker.cpp
++++ b/tests/unit/frontend/test_folder_picker.cpp
+@@ -2,7 +2,6 @@
+ #include <QFileDialog>
+ #include <QLineEdit>
+ #include <QPushButton>
+-#include <QSignalSpy>
+ #include <QTemporaryDir>
+ #include <QtTest/QTest>
+ 
+@@ -20,7 +19,6 @@ private slots:
+ 
+ void FolderPickerTest::aFolderThatIsWrittenIsUsedWithoutAsking() {
+     FolderPicker picker("/");
+-    const QSignalSpy changes(&picker, &FolderPicker::folderChanged);
+     QStringList used;
+ 
+     picker.findChild<QLineEdit*>()->setText("  /data/my photos ");
+@@ -28,7 +26,6 @@ void FolderPickerTest::aFolderThatIsWrittenIsUsedWithoutAsking() {
+ 
+     QCOMPARE(used, QStringList{"/data/my photos"});
+     QCOMPARE(picker.folder(), "/data/my photos");
+-    QCOMPARE(changes.last().first().toString(), "/data/my photos");
+     QVERIFY(!picker.findChild<QFileDialog*>());
+ }
+ 
