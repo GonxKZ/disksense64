@@ -9,6 +9,8 @@
 #include <sys/wait.h>
 #endif
 
+#include "platform/util/paths.h"
+
 namespace test_support {
 
 // Keeps a path with spaces or quotes as a single argument
@@ -23,7 +25,18 @@ static std::string shellQuoted(const std::string& argument) {
 #endif
 }
 
+// cmake/run_isolated.cmake gives each test a folder for its data, next to the one for its temporary files. If a test
+// takes away the variables that say so, the program goes to the home of whoever runs the tests.
+static void checkDataFolder() {
+#ifndef _WIN32 // where no variable changes it
+    const std::string folder = platform::data_folder().string();
+    if (!folder.starts_with(std::filesystem::temp_directory_path().parent_path().string()))
+        throw std::runtime_error("the program would use " + folder + ", which does not belong to this test");
+#endif
+}
+
 CliResult runShell(const std::string& line, const std::string& input) {
+    checkDataFolder();
     const TemporaryFolder folder;
     const auto typed = folder.path() / "typed";
     const auto output = folder.path() / "output";

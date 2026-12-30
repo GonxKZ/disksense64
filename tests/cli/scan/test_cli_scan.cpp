@@ -117,8 +117,7 @@ TEST_CASE("scanning ends however big the files are") {
 
 TEST_CASE("without a home it does not write in the folder that it scans") {
     const Playground folder;
-    test_support::unsetVariable("HOME");
-    test_support::unsetVariable("XDG_DATA_HOME");
+    test_support::unsetVariable("HOME"); // without XDG_DATA_HOME too, the program would ask the system for the real one
     check({{{"scan", "b"}, 0, "Processed 1 files", ""}});
 }
 
