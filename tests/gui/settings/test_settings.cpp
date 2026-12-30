@@ -127,6 +127,22 @@ TEST_CASE("however long what makes no sense is, the dialog does not get wider") 
     CHECK(settings.dialog->minimumSizeHint().width() == before);
 }
 
+TEST_CASE("if the settings cannot be saved, the dialog says it and stays open, and cancelling it changes nothing") {
+    const Scene scene;
+    const auto file = scene.folder.path() / "settings.conf";
+    // Where there is a folder, not even root can write a file
+    std::filesystem::create_directories(file);
+    const Settings settings(scene);
+
+    settings.field<QLineEdit>("File types:").setText(".jpg");
+    settings.press(QDialogButtonBox::Ok);
+
+    CHECK(settings.dialog->isVisible());
+    CHECK(settings.says("The settings could not be saved in " + test_support::toQString(file)));
+    settings.press(QDialogButtonBox::Cancel);
+    CHECK(scene.services.preferences.scanFilters().fileTypes.isEmpty());
+}
+
 TEST_CASE("a folder can be taken out of the list, and none can be there twice") {
     const Scene scene;
     std::filesystem::create_directories(scene.files);

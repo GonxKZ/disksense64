@@ -31,6 +31,7 @@ MainWindow::MainWindow(Services& services, QWidget* parent)
     addMenus();
     addTabs();
     showScans();
+    connect(&services.preferences, &Preferences::notSaved, this, &MainWindow::showMessage);
 }
 
 void MainWindow::showTab(const QString& name) { m_tabs->setCurrentWidget(m_tabs->findChild<QWidget*>(name)); }

@@ -22,12 +22,14 @@ class SettingsDialog : public QDialog {
 public:
     explicit SettingsDialog(Preferences& preferences, QWidget* parent = nullptr);
 
-    // Saves what is written and closes the dialog. If something makes no sense, it says what and stays open.
+    // Saves what is written and closes the dialog. If something makes no sense, or cannot be saved, it says what and
+    // stays open.
     void accept() override;
 
 private:
     QWidget* createExcludedFolders();
     void fill(const ScanFilters& filters);
+    void complain(const QString& problem);
     // Nothing if what is written makes no sense
     std::optional<ScanFilters> chosenFilters();
 

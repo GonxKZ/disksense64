@@ -33,37 +33,32 @@ ScanFilters Preferences::scanFilters() const {
     return filters;
 }
 
-void Preferences::setScanFilters(const ScanFilters& filters) {
-    bool isNew = store(excludedFoldersKey, filters.excludedFolders);
-    isNew |= store(fileTypesKey, filters.fileTypes);
-    isNew |= store(minFileSizeKey, filters.minFileSize);
-    isNew |= store(maxFileSizeKey, filters.maxFileSize);
-    if (isNew)
-        emit changed();
+bool Preferences::setScanFilters(const ScanFilters& filters) {
+    return store({{excludedFoldersKey, filters.excludedFolders},
+                  {fileTypesKey, filters.fileTypes},
+                  {minFileSizeKey, filters.minFileSize},
+                  {maxFileSizeKey, filters.maxFileSize}});
 }
 
 QString Preferences::startFolder() const { return value(startFolderKey, QDir::homePath()).toString(); }
 
-void Preferences::setStartFolder(const QString& folder) { setValue(startFolderKey, folder); }
+bool Preferences::setStartFolder(const QString& folder) { return setValue(startFolderKey, folder); }
 
 QString Preferences::language() const {
     return value(languageKey, QLocale::languageToCode(QLocale::system().language())).toString();
 }
 
-void Preferences::setLanguage(const QString& code) { setValue(languageKey, code); }
+bool Preferences::setLanguage(const QString& code) { return setValue(languageKey, code); }
 
 bool Preferences::showsWelcome() const { return value(showsWelcomeKey, true).toBool(); }
 
-void Preferences::setShowsWelcome(bool shows) { setValue(showsWelcomeKey, shows); }
+bool Preferences::setShowsWelcome(bool shows) { return setValue(showsWelcomeKey, shows); }
 
 QVariant Preferences::value(const QString& key, const QVariant& otherwise) const {
     return m_settings.value(key, otherwise);
 }
 
-void Preferences::setValue(const QString& key, const QVariant& value) {
-    if (store(key, value))
-        emit changed();
-}
+bool Preferences::setValue(const QString& key, const QVariant& value) { return store({{key, value}}); }
 
 QString Preferences::fileType(const QString& text) {
     static const QRegularExpression pattern(R"(^\*?\.?([^\s./\\*?]+)$)");
@@ -71,9 +66,36 @@ QString Preferences::fileType(const QString& text) {
     return match.hasMatch() ? "." + match.captured(1).toLower() : QString();
 }
 
-bool Preferences::store(const QString& key, const QVariant& value) {
-    if (m_settings.contains(key) && m_settings.value(key) == value)
-        return false;
-    m_settings.setValue(key, value);
-    return true;
+// Writes the file and says whether it could. A QSettings never forgets an error, so each time it is a new one that
+// writes. It has what is not written yet, because all those of the same file share it
+static bool save(const QSettings& settings) {
+    QSettings writer(settings.fileName(), settings.format());
+    writer.sync();
+    return writer.status() != QSettings::AccessError;
+}
+
+bool Preferences::store(const QVariantMap& values) {
+    QVariantMap before;
+    for (const auto& [key, value] : values.asKeyValueRange()) {
+        if (m_settings.contains(key) && m_settings.value(key) == value)
+            continue;
+        before[key] = m_settings.value(key);
+        m_settings.setValue(key, value);
+    }
+    if (before.isEmpty())
+        return true;
+    if (save(m_settings)) {
+        emit changed();
+        return true;
+    }
+    for (const auto& [key, value] : before.asKeyValueRange()) {
+        if (value.isValid())
+            m_settings.setValue(key, value);
+        else
+            m_settings.remove(key);
+    }
+    const QString problem =
+        tr("The settings could not be saved in %1. Check that the disk has space and that you can write there.");
+    emit notSaved(problem.arg(m_settings.fileName()));
+    return false;
 }

@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <QPointer>
+#include <QStatusBar>
 
 #include "tests/gui/support/page_check.h"
 
@@ -48,6 +49,16 @@ TEST_CASE("Cancel scans nothing, but it remembers that nobody wants to see this 
     CHECK_FALSE(welcome->isVisible());
     CHECK_FALSE(scene.services.preferences.showsWelcome());
     CHECK(scene.services.scan.state() == ScanService::State::Idle);
+}
+
+TEST_CASE("if its box cannot be saved, the window says it") {
+    Scene scene;
+    std::filesystem::create_directories(scene.folder.path() / "settings.conf");
+
+    test_support::checkBox(*openWelcome(scene), "Show this again when the program starts")->click();
+
+    CHECK(scene.window.statusBar()->currentMessage().toStdString() ==
+          doctest::Contains("The settings could not be saved in "));
 }
 
 TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {

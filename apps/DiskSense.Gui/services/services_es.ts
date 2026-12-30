@@ -21,6 +21,13 @@
     </message>
 </context>
 <context>
+    <name>Preferences</name>
+    <message>
+        <source>The settings could not be saved in %1. Check that the disk has space and that you can write there.</source>
+        <translation>No se han podido guardar los ajustes en %1. Mira si queda espacio en el disco y si puedes escribir ahí.</translation>
+    </message>
+</context>
+<context>
     <name>ScanText</name>
     <message>
         <source>1 file, %1</source>

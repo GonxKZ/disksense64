@@ -70,6 +70,7 @@ SettingsDialog::SettingsDialog(Preferences& preferences, QWidget* parent)
     connect(buttons, &QDialogButtonBox::accepted, this, &SettingsDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &SettingsDialog::reject);
     connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, this, [this] { fill({}); });
+    connect(&preferences, &Preferences::notSaved, this, &SettingsDialog::complain);
     fill(preferences.scanFilters());
 }
 
@@ -105,26 +106,29 @@ void SettingsDialog::fill(const ScanFilters& filters) {
     m_maxSize->setValue(static_cast<int>(filters.maxFileSize / 1024));
 }
 
-std::optional<ScanFilters> SettingsDialog::chosenFilters() {
-    const auto complain = [this](const QString& problem) {
-        m_problem->setText(problem);
-        m_problem->show();
-        return std::nullopt;
-    };
+void SettingsDialog::complain(const QString& problem) {
+    m_problem->setText(problem);
+    m_problem->show();
+}
 
+std::optional<ScanFilters> SettingsDialog::chosenFilters() {
     ScanFilters filters;
     for (int row = 0; row < m_excludedFolders->count(); ++row)
         filters.excludedFolders << m_excludedFolders->item(row)->text();
     for (const QString& text : m_fileTypes->text().split(',', Qt::SkipEmptyParts)) {
         const QString type = Preferences::fileType(text);
-        if (type.isEmpty())
-            return complain(tr("%1 is not a type of file. Write only its ending, such as .jpg").arg(text.trimmed()));
+        if (type.isEmpty()) {
+            complain(tr("%1 is not a type of file. Write only its ending, such as .jpg").arg(text.trimmed()));
+            return std::nullopt;
+        }
         filters.fileTypes << type;
     }
     filters.minFileSize = static_cast<quint64>(m_minSize->value()) * 1024;
     filters.maxFileSize = static_cast<quint64>(m_maxSize->value()) * 1024;
-    if (filters.maxFileSize > 0 && filters.maxFileSize < filters.minFileSize)
-        return complain(tr("The maximum size is smaller than the minimum one, so no file would be in the scan."));
+    if (filters.maxFileSize > 0 && filters.maxFileSize < filters.minFileSize) {
+        complain(tr("The maximum size is smaller than the minimum one, so no file would be in the scan."));
+        return std::nullopt;
+    }
     return filters;
 }
 
@@ -132,11 +136,10 @@ void SettingsDialog::accept() {
     const std::optional<ScanFilters> filters = chosenFilters();
     if (!filters)
         return;
-    m_preferences.setScanFilters(*filters);
-    m_preferences.setLanguage(m_language->currentData().toString());
-    if (!m_startFolder->folder().isEmpty())
-        m_preferences.setStartFolder(m_startFolder->folder());
-    QDialog::accept();
+    const QString startFolder = m_startFolder->folder();
+    if (m_preferences.setScanFilters(*filters) && m_preferences.setLanguage(m_language->currentData().toString()) &&
+        (startFolder.isEmpty() || m_preferences.setStartFolder(startFolder)))
+        QDialog::accept();
 }
 
 static QString text() { return SettingsDialog::tr("Se&ttings..."); }

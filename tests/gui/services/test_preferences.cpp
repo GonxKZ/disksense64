@@ -46,6 +46,33 @@ TEST_CASE("what is chosen is there when the program starts again") {
     CHECK(preferences.value("automation/tasks").toStringList() == QStringList{"/data"});
 }
 
+TEST_CASE("what cannot be saved changes nothing, and it says why") {
+    test_support::TemporaryFolder folder;
+    const auto file = folder.path() / "settings.conf";
+    Preferences preferences(settingsIn(folder));
+    REQUIRE(preferences.setLanguage("es"));
+    // Where there is a folder, not even root can write a file
+    std::filesystem::remove(file);
+    std::filesystem::create_directories(file);
+    const QSignalSpy changes(&preferences, &Preferences::changed);
+    const QSignalSpy problems(&preferences, &Preferences::notSaved);
+
+    CHECK_FALSE(preferences.setLanguage("en"));
+    CHECK(problems.count() == 1);
+    CHECK(problems.last().first().toString().toStdString() == doctest::Contains(file.string().c_str()));
+    CHECK_FALSE(preferences.setScanFilters({{"/data/cache"}, {".jpg"}, 1024, 4096}));
+    CHECK(problems.count() == 2);
+    CHECK(changes.isEmpty());
+    CHECK(preferences.language() == "es");
+    CHECK(preferences.scanFilters().excludedFolders.isEmpty());
+    CHECK(preferences.scanFilters().minFileSize == 0);
+
+    std::filesystem::remove(file);
+    CHECK(preferences.setLanguage("en"));
+    CHECK(problems.count() == 2);
+    CHECK(Preferences(settingsIn(folder)).language() == "en");
+}
+
 TEST_CASE("a type of file can be written in several ways, and the scanner receives only one") {
     for (const char* text : {"jpg", ".jpg", "*.jpg", " JPG "}) {
         CAPTURE(text);

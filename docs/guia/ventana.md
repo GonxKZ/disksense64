@@ -40,6 +40,8 @@ Solo hay un escaneo a la vez. «Cancel Scan» lo para, y se puede pedir otro sin
 
 Los cuatro últimos cuentan para los escaneos que se empiecen después de guardar. Si han podido dejar fuera algún archivo de la carpeta, el resultado acaba en «without what the settings leave out». La línea de «Trends» también sube o baja al cambiarlos, aunque en la carpeta no haya cambiado nada. Las demás funciones que leen una carpeta por su cuenta, como «Analyze» o «Analyze Top Files», no los miran.
 
+Si no se pueden guardar, por ejemplo porque el disco está lleno, el diálogo lo dice y sigue abierto.
+
 ### Modo seguro
 
 El cartel de arriba dice si el programa puede borrar archivos para siempre. Solo puede si se arranca con la variable `DISKSENSE_ALLOW_DELETE=1`.
