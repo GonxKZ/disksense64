@@ -4,4 +4,12 @@ disksense_add_test(test_files SOURCES test_files.cpp LIBRARIES platform_util doc
 if(NOT WIN32)
     disksense_add_test(test_files_linux SOURCES test_files_linux.cpp LIBRARIES platform_util doctest_main test_support)
     disksense_add_test(test_trash_linux SOURCES test_trash_linux.cpp LIBRARIES platform_util doctest_main test_support)
+
+    # The trash of GNOME, without its windows. Not every machine has the three pieces.
+    find_program(GIO gio)
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    find_program(GVFSD_TRASH gvfsd-trash PATHS /usr/libexec /usr/lib/gvfs)
+    if(GIO AND DBUS_RUN_SESSION AND GVFSD_TRASH)
+        disksense_add_test(test_trash_gio SOURCES test_trash_gio.cpp LIBRARIES platform_util doctest_main test_support)
+    endif()
 endif()
