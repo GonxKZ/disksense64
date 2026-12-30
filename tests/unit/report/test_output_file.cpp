@@ -5,6 +5,7 @@
 
 #ifndef _WIN32
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -112,6 +113,22 @@ TEST_CASE("a link that leads nowhere is an error, and stays") {
     CHECK(fs::is_symlink(folder.path() / "lost.csv"));
     CHECK(fs::is_symlink(folder.path() / "circle.csv"));
     CHECK(std::distance(fs::directory_iterator(folder.path()), fs::directory_iterator()) == 2);
+}
+
+TEST_CASE("a file that is protected against changes stays, although its folder is not") {
+    if (geteuid() == 0) {
+        MESSAGE("not tried: root can change every file");
+        return;
+    }
+    const test_support::TemporaryFolder folder;
+    test_support::writeFile(folder.path() / "list.csv", "yesterday");
+    fs::permissions(folder.path() / "list.csv", fs::perms::owner_read);
+
+    OutputFile file(folder.path() / "list.csv");
+    file.stream() << "today";
+
+    CHECK(file.commit() == std::errc::permission_denied);
+    CHECK(readTree(folder.path()) == Tree{{"list.csv", "yesterday"}});
 }
 
 TEST_CASE("only its owner can change a new file, and the person can take more permissions away") {

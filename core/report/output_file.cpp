@@ -16,9 +16,9 @@ void OutputFile::Buffer::check(bool well) {
         error.assign(errno, std::generic_category());
 }
 
-void OutputFile::Buffer::open(const fs::path& path, [[maybe_unused]] bool isNew) {
+void OutputFile::Buffer::open(const fs::path& path, bool isNew) {
 #ifdef _WIN32
-    m_file = _wfopen(path.c_str(), L"wb");
+    m_file = _wfopen(path.c_str(), isNew ? L"wb" : L"r+b");
 #else
     // fopen() would also take a file or a link that somebody else has left there, and let everybody change the new one
     // unless the umask of the person says otherwise
@@ -66,9 +66,12 @@ OutputFile::OutputFile(const fs::path& destination)
         m_buffer.error = error;
         return;
     }
-    if (fs::exists(before) && !fs::is_regular_file(before)) {
+    if (fs::exists(before)) {
         m_buffer.open(destination, false);
-        return;
+        if (m_buffer.error || !fs::is_regular_file(before))
+            return;
+        // It was only to know whether the person can change this file. To rename over it, its folder is enough
+        m_buffer.close();
     }
 
     // A link stays, and what changes is the file that it points to, although it does not exist yet
