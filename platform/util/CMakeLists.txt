@@ -5,8 +5,9 @@ add_library(platform_util STATIC
     files_windows.cpp
     paths.cpp
     trash.cpp
+    trash_linux.cpp
+    trash_windows.cpp
 )
-target_link_libraries(platform_util PRIVATE lib_utils)
 
 if(WIN32)
     foreach(library IN ITEMS ole32 shell32)

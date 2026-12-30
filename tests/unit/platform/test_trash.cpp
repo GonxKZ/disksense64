@@ -1,42 +1,35 @@
-#include <cassert>
-#include <cstdio>
-#include <string>
-#include <filesystem>
+#include <doctest/doctest.h>
+
 #include "platform/util/trash.h"
+#include "tests/support/test_support.h"
 
-static std::string write_temp_file(const char* name) {
-    auto tmp = std::filesystem::temp_directory_path() / name;
-    FILE* f = std::fopen(tmp.string().c_str(), "wb"); assert(f);
-    const char* msg = "trash-test"; std::fwrite(msg, 1, 10, f); std::fclose(f);
-    return tmp.string();
+#include <algorithm>
+
+namespace fs = std::filesystem;
+using test_support::readFile;
+using test_support::writeFile;
+
+TEST_CASE("a file goes to the trash and comes back as it was") {
+    test_support::TemporaryFolder folder;
+    const fs::path file = folder.path() / "notes.txt";
+    writeFile(file, "content");
+
+    REQUIRE(platform::move_to_trash(file.string()));
+    CHECK_FALSE(fs::exists(file));
+
+    const auto entries = platform::list_trash();
+    const auto entry = std::find_if(entries.begin(), entries.end(),
+                                    [&](const auto& each) { return each.original_path == file.string(); });
+    REQUIRE(entry != entries.end());
+    CHECK_FALSE(entry->deletion_date.empty());
+
+    std::string restored;
+    REQUIRE(platform::restore_from_trash(*entry, &restored));
+    CHECK(restored == file.string());
+    CHECK(readFile(file) == "content");
 }
 
-int main() {
-    // Create temp file
-    std::string f = write_temp_file("ds_trash_test.tmp");
-    assert(std::filesystem::exists(f));
-    std::string trashed;
-    bool mv = platform::move_to_trash(f, &trashed);
-    assert(mv);
-    assert(!std::filesystem::exists(f));
-
-    // Find in trash and restore
-    auto items = platform::list_trash();
-    bool found = false; platform::TrashEntry entry;
-    for (const auto& e : items) {
-        if (!e.trashed_path.empty() && (e.trashed_path.find("ds_trash_test.tmp") != std::string::npos)) { found = true; entry = e; break; }
-        if (!e.original_path.empty() && (e.original_path.find("ds_trash_test.tmp") != std::string::npos)) { found = true; entry = e; break; }
-    }
-    assert(found);
-    bool ok = platform::restore_from_trash(entry);
-    assert(ok);
-    // Either restored to original or into a collision-resolved path; check original first
-    bool exists = std::filesystem::exists(entry.original_path);
-    if (!exists) {
-        // Try temp dir as fallback (some desktops restore differently)
-        exists = std::filesystem::exists(f);
-    }
-    assert(exists);
-    return 0;
+TEST_CASE("something that does not exist cannot be sent to the trash") {
+    test_support::TemporaryFolder folder;
+    CHECK_FALSE(platform::move_to_trash((folder.path() / "nothing.txt").string()));
 }
-
