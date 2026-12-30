@@ -53,7 +53,9 @@ DiskSense.Cli cleanup ~/Descargas --json --quiet > restos.json
 
 ### Exportar
 
-`export json` escribe una lista con `path` y `size` de cada archivo. `export csv` escribe lo mismo en columnas, con una fila por archivo. Si el destino ya existe, el archivo nuevo ocupa su sitio cuando está entero, así que un disco lleno no estropea el anterior. Con `-` en lugar del destino, la lista sale por la salida estándar:
+`export json` escribe una lista con `path` y `size` de cada archivo. `export csv` escribe lo mismo en columnas, con una fila por archivo. Si el destino ya existe, el archivo nuevo ocupa su sitio cuando está entero, así que un disco lleno no estropea el anterior. Si se corta el programa a medias, el anterior tampoco cambia, y al lado queda un `.disksense-….part` que se puede borrar.
+
+Con `-` en lugar del destino, la lista sale por la salida estándar:
 
 ```sh
 DiskSense.Cli export csv - > archivos.csv

@@ -44,7 +44,7 @@ describes more than the programs do. The guides in `docs/guia/` say what each fu
 - `similar` and `treemap` in the console, which only said that they were not finished.
 - What can overwrite or lose files is off until it is fixed. In the window: "Apply Action", "Apply Cleanup", "Undo
   Cleanup...", "Restore from Trash..." and "Secure Delete File...". In the console: `dedupe --action`,
-  `cleanup --simulate=0`, `cleanup --undo-quarantine` and `secure-delete`.
+  `cleanup --simulate=0`, `cleanup --quarantine`, `cleanup --undo-quarantine` and `secure-delete`.
 
 ### Fixed
 - A scan of more than 64 MiB of files never ended.
