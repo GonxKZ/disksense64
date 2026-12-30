@@ -42,7 +42,7 @@ std::ostream& Console::document() {
     return m_out;
 }
 
-void Console::finish() {
+void Console::checkOutput() {
     clearProgress();
     if (!m_out.flush())
         throw std::runtime_error("The standard output could not be written");

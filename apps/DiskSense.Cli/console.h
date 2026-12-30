@@ -28,7 +28,7 @@ public:
     std::ostream& document();
 
     // Fails if something of the standard output could not be written, as when it is a file and the disk is full
-    void finish();
+    void checkOutput();
 
 private:
     void clearProgress();

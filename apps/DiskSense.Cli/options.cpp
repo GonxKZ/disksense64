@@ -47,6 +47,9 @@ static std::string withDefault(const std::string& description, const std::string
     return description + (value.empty() ? "" : " [default: " + value + ']');
 }
 
+// "form" is how the option is typed, for the help. The errors say that its "value" is missing
+static void setForm(CLI::Option* option, const std::string& form) { option->option_text(form)->type_name("value"); }
+
 Options::Options(const std::string& command, const std::string& description, const std::vector<std::string>& examples)
     : m_app(std::make_unique<CLI::App>(description))
     , m_usage("Usage: " + command) {
@@ -84,15 +87,15 @@ void Options::flag(const std::string& name, bool& value, const std::string& desc
 }
 
 void Options::yesNo(const std::string& name, bool& value, const std::string& description) {
-    m_app->add_flag(name, value, withDefault(description, value ? "1" : "0"))
-        ->check(CLI::IsMember({"0", "1", "false", "true"}))
-        ->option_text("=0|1");
+    CLI::Option* const option = m_app->add_flag(name, value, withDefault(description, value ? "1" : "0"));
+    setForm(option->check(CLI::IsMember({"0", "1", "false", "true"})), "=0|1");
 }
 
 void Options::number(const std::string& name, const std::string& unit, uint64_t& value, uint64_t low, uint64_t high,
                      const std::string& description) {
     // CLI11 would also take "0x10", and "010" as 8
-    const auto read = [name, &value, low, high](const std::string& text) {
+    const CLI::callback_t read = [name, &value, low, high](const CLI::results_t& given) {
+        const std::string& text = given.front();
         uint64_t number = 0;
         const char* const end = text.data() + text.size();
         const auto [stop, error] = std::from_chars(text.data(), end, number);
@@ -100,28 +103,32 @@ void Options::number(const std::string& name, const std::string& unit, uint64_t&
             throw CLI::ValidationError(name, '"' + text + "\" is not a whole number between " + std::to_string(low) +
                                                  " and " + std::to_string(high));
         value = number;
+        return true;
     };
-    m_app->add_option_function<std::string>(name, read, withDefault(description, std::to_string(value)))
-        ->option_text("=<" + unit + '>');
+    setForm(m_app->add_option(name, read, withDefault(description, std::to_string(value))), "=<" + unit + '>');
 }
 
 void Options::choice(const std::string& name, const std::vector<std::string>& words, std::string& value,
                      const std::string& description) {
-    m_app->add_option(name, value, withDefault(description, value))
-        ->check(CLI::IsMember(words))
-        ->option_text('=' + joined(words, "|"));
+    CLI::Option* const option = m_app->add_option(name, value, withDefault(description, value));
+    setForm(option->check(CLI::IsMember(words)), '=' + joined(words, "|"));
 }
 
 void Options::text(const std::string& name, const std::string& meaning, std::string& value,
                    const std::string& description) {
-    m_app->add_option(name, value, withDefault(description, value))->option_text("=<" + meaning + '>');
+    // Without its value, "--extensions --json" would look for the extension "--json"
+    const auto isNotAnOption = [](const std::string& given) {
+        return given.starts_with("--") ? "there is no value before " + given : std::string();
+    };
+    CLI::Option* const option = m_app->add_option(name, value, withDefault(description, value));
+    setForm(option->check(isNotAnOption), "=<" + meaning + '>');
 }
 
 void Options::optionalText(const std::string& name, const std::string& meaning, std::optional<std::string>& value,
                            const std::string& description) {
     // As an option it would take the next argument when it has no value, so it is a flag. "{}" is what a flag without a
     // value gets: here, nothing
-    m_app->add_flag(name + "{}", value, description)->option_text("[=<" + meaning + ">]");
+    setForm(m_app->add_flag(name + "{}", value, description), "[=<" + meaning + ">]");
 }
 
 bool Options::parse(std::vector<std::string> arguments) {

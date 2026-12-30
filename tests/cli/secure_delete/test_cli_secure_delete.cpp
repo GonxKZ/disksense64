@@ -6,7 +6,7 @@ using test_support::check;
 using test_support::Playground;
 
 static const char off[] = "secure-delete is off in this version: it can overwrite or lose files that you did not "
-                          "choose. See docs/guia/limpieza.md";
+                          "choose. See docs/guia/limpieza.md\n";
 
 TEST_CASE("it is off, even with permission to delete and after typing DELETE") {
     const Playground folder;
@@ -22,7 +22,7 @@ TEST_CASE("it is off, even with permission to delete and after typing DELETE") {
 
                 CHECK(result.exitCode == 1);
                 CHECK(result.output == "");
-                CHECK(result.errors == doctest::Contains(off));
+                CHECK(result.errors == off);
                 CHECK(test_support::readTree(std::filesystem::current_path()) == before);
             }
         }
@@ -42,5 +42,6 @@ TEST_CASE("wrong arguments are an error that names them") {
         {{"secure-delete", "a/old.tmp", "--pattern=ones"}, 2, "", "--pattern: ones"},
         {{"secure-delete", "a/old.tmp", "--verify=yes"}, 2, "", "--verify: yes"},
         {{"secure-delete", "a/old.tmp", "b/alone.txt"}, 2, "", "not expected: b/alone.txt"},
+        {{"secure-delete", "a/old.tmp", "a\033[2Jb\n[FILE] c"}, 2, "", "not expected: a?[2Jb?[FILE] c"},
     });
 }

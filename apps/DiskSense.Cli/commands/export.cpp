@@ -31,6 +31,7 @@ public:
 
         if (toOutput) {
             write(files, context.console.document());
+            context.console.checkOutput();
         } else {
             report::OutputFile file(m_file);
             write(files, file.stream());

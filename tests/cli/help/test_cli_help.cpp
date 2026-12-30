@@ -52,7 +52,8 @@ TEST_CASE("each command explains its options") {
 
 TEST_CASE("a command that does not exist is an error that names it") {
     const Playground folder;
-    for (const char* name : {"escanear", "similar", "treemap", "Scan", "--made-up", "--json", "-", "s\033[2Jcan"}) {
+    for (const char* name :
+         {"escanear", "inventada", "similar", "treemap", "Scan", "--made-up", "--json", "-", "s\033[2Jcan"}) {
         std::string shown = name;
         if (const size_t escape = shown.find('\033'); escape != std::string::npos)
             shown[escape] = '?';

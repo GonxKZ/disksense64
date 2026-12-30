@@ -79,6 +79,8 @@ TEST_CASE("wrong arguments are an error that names them, and it does not list an
         {{"cleanup", "a", "--simulate="}, 2, "", "--simulate= has no value"},
         {{"cleanup", "a", "--remove-empty-dirs=no"}, 2, "", "--remove-empty-dirs: no"},
         {{"cleanup", "--undo-quarantine="}, 2, "", "--undo-quarantine= has no value"},
+        {{"cleanup", "--undo-quarantine"}, 2, "", "--undo-quarantine: 1 required value missing"},
+        {{"cleanup", "a", "--extensions", "--json"}, 2, "", "--extensions: there is no value before --json"},
     });
     for (const char* days : {"treinta", "month", "-1", "3651", "200000", "30abc", "1e3", "3.5", "99999999999999999999"})
         check({{{"cleanup", "a", std::string("--older-than=") + days}, 2, "", std::string("--older-than: \"") + days}});

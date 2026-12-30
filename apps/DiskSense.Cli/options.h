@@ -55,9 +55,6 @@ public:
     void optionalText(const std::string& name, const std::string& meaning, std::optional<std::string>& value,
                       const std::string& description);
 
-    // For what the others do not cover. Whoever uses it has to include CLI11.hpp
-    CLI::App& app() { return *m_app; }
-
     // Gives each variable its value, or throws Misuse. It returns false if what has been asked for is the help
     bool parse(std::vector<std::string> arguments);
     std::string help() const;

@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <fstream>
 #include <sstream>
 
 #include "apps/DiskSense.Cli/program.h"
@@ -17,7 +18,8 @@ struct File {
     uint64_t size;
 };
 
-static CliResult runWith(const std::vector<File>& files, const std::vector<std::string>& arguments) {
+static cli::ExitCode runWith(const std::vector<File>& files, const std::vector<std::string>& arguments,
+                             std::ostream& out, std::ostream& err) {
     const test_support::TemporaryFolder folder;
     const auto openIndex = [&] {
         auto index = std::make_unique<LSMIndex>(folder.path().string());
@@ -28,13 +30,17 @@ static CliResult runWith(const std::vector<File>& files, const std::vector<std::
         }
         return index;
     };
+    return cli::run(arguments, {out, err, false, openIndex});
+}
+
+static CliResult runWith(const std::vector<File>& files, const std::vector<std::string>& arguments) {
     std::ostringstream out;
     std::ostringstream err;
-    const cli::ExitCode code = cli::run(arguments, {out, err, false, openIndex});
+    const cli::ExitCode code = runWith(files, arguments, out, err);
     return {static_cast<int>(code), out.str(), err.str()};
 }
 
-static const std::vector<File> twoFiles = {{"/a/notes.txt", 5}, {"/a/photo.jpg", 70000}};
+static std::vector<File> twoFiles() { return {{"/a/notes.txt", 5}, {"/a/photo.jpg", 70000}}; }
 
 TEST_CASE("without a saved scan it fails, says why and does not create the file") {
     const Playground folder;
@@ -54,7 +60,7 @@ TEST_CASE("without a saved scan it fails, says why and does not create the file"
 TEST_CASE("it writes the list and says how many files it has") {
     const Playground folder;
 
-    const auto json = runWith(twoFiles, {"export", "json", "files.json"});
+    const auto json = runWith(twoFiles(), {"export", "json", "files.json"});
     CHECK(json.exitCode == 0);
     CHECK(json.output == "Exported 2 entries to files.json\n");
     CHECK(json.errors == "");
@@ -64,7 +70,7 @@ TEST_CASE("it writes the list and says how many files it has") {
 ]
 )");
 
-    const auto csv = runWith(twoFiles, {"export", "csv", "files.csv", "--quiet"});
+    const auto csv = runWith(twoFiles(), {"export", "csv", "files.csv", "--quiet"});
     CHECK(csv.exitCode == 0);
     CHECK(csv.output == "");
     CHECK(csv.errors == "");
@@ -74,7 +80,7 @@ TEST_CASE("it writes the list and says how many files it has") {
 
 TEST_CASE("--json says in a document what it has written") {
     const Playground folder;
-    const auto result = runWith(twoFiles, {"export", "csv", "files.csv", "--json"});
+    const auto result = runWith(twoFiles(), {"export", "csv", "files.csv", "--json"});
     CHECK(result.exitCode == 0);
     CHECK(result.output == "{\n  \"path\": \"files.csv\",\n  \"format\": \"csv\",\n  \"files\": 2\n}\n");
     CHECK(result.errors == "Exported 2 entries to files.csv\n");
@@ -82,13 +88,13 @@ TEST_CASE("--json says in a document what it has written") {
 
 TEST_CASE("with a dash the list goes to the standard output, and the messages to the other one") {
     const Playground folder;
-    const auto result = runWith(twoFiles, {"export", "csv", "-"});
+    const auto result = runWith(twoFiles(), {"export", "csv", "-"});
     CHECK(result.exitCode == 0);
     CHECK(result.output == "path,size,path_base64\n\"/a/notes.txt\",5,\n\"/a/photo.jpg\",70000,\n");
     CHECK(result.errors == "Exported 2 entries to the standard output\n");
     CHECK_FALSE(fs::exists("-"));
 
-    CHECK(runWith(twoFiles, {"export", "csv", "./-"}).exitCode == 0);
+    CHECK(runWith(twoFiles(), {"export", "csv", "./-"}).exitCode == 0);
     CHECK(test_support::readFile("-") == result.output);
 }
 
@@ -102,7 +108,7 @@ TEST_CASE("a list that could not be written is an error, and does not say that i
     for (const auto& file : impossible) {
         for (const char* format : {"json", "csv"}) {
             CAPTURE(file);
-            const auto result = runWith(twoFiles, {"export", format, file});
+            const auto result = runWith(twoFiles(), {"export", format, file});
             CHECK(result.exitCode == 1);
             CHECK(result.output == "");
             CHECK(result.errors == doctest::Contains(("The file " + file + " could not be written").c_str()));
@@ -111,6 +117,15 @@ TEST_CASE("a list that could not be written is an error, and does not say that i
     }
     CHECK(test_support::readTree(fs::current_path()) == before);
 }
+
+#ifndef _WIN32
+TEST_CASE("neither does a list that fills up the disk through the standard output") {
+    std::ofstream full("/dev/full");
+    std::ostringstream err;
+    CHECK(runWith(twoFiles(), {"export", "csv", "-"}, full, err) == cli::ExitCode::Failed);
+    CHECK(err.str() == "The standard output could not be written\n");
+}
+#endif
 
 TEST_CASE("wrong arguments are an error that names them") {
     const Playground folder;

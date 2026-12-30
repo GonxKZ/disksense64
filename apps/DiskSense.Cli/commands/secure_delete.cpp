@@ -14,7 +14,7 @@ public:
     void define(cli::Options& options) override {
         options.argument("file", m_file, "The file to delete");
         options.number("--passes", "times", m_passes, 1, 35, "How many times to overwrite it");
-        options.yesNo("--verify", m_verify, "Whether to read it again to check what was written");
+        options.yesNo("--verify", m_verify, "Whether to read again what was written");
         options.choice("--pattern", {"random", "zero"}, m_pattern, "What to write on it");
     }
 

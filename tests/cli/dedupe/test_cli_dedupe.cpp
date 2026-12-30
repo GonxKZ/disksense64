@@ -39,7 +39,7 @@ TEST_CASE("wrong arguments are an error that names them") {
         {{"dedupe", "a", "--action=borrar"}, 2, "", "--action: borrar"},
         {{"dedupe", "a", "--action=DELETE"}, 2, "", "--action: DELETE"},
         {{"dedupe", "a", "--action="}, 2, "", "--action= has no value"},
-        {{"dedupe", "a", "--action"}, 2, "", "--action"},
+        {{"dedupe", "a", "--action"}, 2, "", "--action: 1 required value"},
         {{"dedupe", "a", "--accion=hardlink"}, 2, "", "--accion=hardlink"},
         {{"dedupe", "a", "--min-size=-5"}, 2, "", "--min-size: \"-5\" is not a whole number"},
         {{"dedupe", "a", "--min-size=10abc"}, 2, "", "--min-size: \"10abc\""},

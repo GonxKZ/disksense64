@@ -75,15 +75,14 @@ static ExitCode execute(std::vector<std::string> arguments, const Context& conte
         if (command->describe().name == name)
             return runCommand(*command, {arguments.begin() + 1, arguments.end()}, context);
     }
-    throw Misuse("There is no command \"" + name + "\". Run \"" + programName +
-                 " --help\" to see the ones that there are");
+    throw Misuse("There is no command \"" + name + "\". Run \"" + programName + " --help\" to see the list");
 }
 
 ExitCode run(const std::vector<std::string>& arguments, const Environment& environment) {
     Console console(environment.out, environment.err, environment.attended);
     try {
         const ExitCode code = execute(arguments, {console, environment.openIndex});
-        console.finish();
+        console.checkOutput();
         return code;
     } catch (const Misuse& error) {
         console.error(error.what());
