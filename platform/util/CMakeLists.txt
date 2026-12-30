@@ -16,3 +16,9 @@ if(WIN32)
         target_link_libraries(platform_util PRIVATE windows::${library})
     endforeach()
 endif()
+
+# The tests of this library use several threads, and two of them can spoil a counter of the coverage. With a counter
+# below zero there is no report.
+if(CMAKE_CXX_FLAGS MATCHES "--coverage")
+    target_compile_options(platform_util PUBLIC -fprofile-update=atomic)
+endif()
