@@ -224,6 +224,9 @@ static void prepare(const Scene& scene) {
     for (int i = 0; i < 4000; ++i)
         test_support::writeFile(root / "big" / std::to_string(i / 100) / std::to_string(i), "mine");
     test_support::writeFile(root / "a file", "mine");
+    test_support::writeFile(scene.files / "not utf-8 \xff\xfe.tmp", "mine");
+    test_support::writeFile(scene.files / "%1 %2 %n &a.log", "mine");
+    test_support::writeFile(scene.files / "turned \u202Egpj.tmp", "mine");
     test_support::writeFile(root / "ends in a space " / "one.log", "mine");
     test_support::writeFile(root / "<h1>odd\nname" / "<b>\n.tmp", "mine");
     fs::create_directories(root / "closed");
@@ -306,7 +309,15 @@ static void actAtRandom(unsigned seed) {
     }
 }
 
+// The file dialog of Qt complains when it cannot watch a folder that is closed
+static QtMessageHandler before = nullptr;
+static void hear(QtMsgType type, const QMessageLogContext& context, const QString& text) {
+    if (!text.startsWith("inotify_add_watch("))
+        before(type, context, text);
+}
+
 TEST_CASE("whatever somebody presses, the window goes on working") {
+    before = qInstallMessageHandler(hear);
     test_support::replaceProgram("smartctl", "sleep 0.05\n[ \"$1\" = --scan ] && echo '/dev/sda -d sat # x'\nexit 0");
     test_support::replaceProgram("ssh", "sleep 0.05\necho 7\nexit 255");
     const int first = numberFrom("MONKEY_FIRST", 1);

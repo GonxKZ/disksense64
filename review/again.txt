@@ -3,3 +3,5 @@ test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/m_prefer
 test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/ \&\& m_preferences\.setLanguage\(m_language->currentData\(\)\.toString\(\)\) \&\&/ \&\&/	settings dialog: the language that is chosen is not saved
 test_settings	apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp	s/m_preferences\.setStartFolder\(startFolder\)\)\)/true))/	settings dialog: the directory that is chosen is not saved
 test_duplicates	apps/DiskSense.Gui/tabs/duplicates/duplicates_tab.cpp	s/    if \(m_showsScan\)\n        m_results->progress\(\)->setText/    m_results->progress()->setText/	duplicates: the progress of a scan of another tab is shown here
+test_preferences	apps/DiskSense.Gui/services/preferences.cpp	s/!= QSettings::AccessError/== QSettings::NoError/	settings: a file with a line that nobody understands can never be saved
+test_progress_row	modules/frontend/widgets/progress_row.cpp	s/    m_text->setSizePolicy\(QSizePolicy::Ignored, QSizePolicy::Preferred\);\n//	line of progress: a long name widens the window

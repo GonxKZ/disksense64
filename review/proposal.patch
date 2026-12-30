@@ -1,3 +1,83 @@
+diff --git a/apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp b/apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp
+index 4230396..92766e6 100644
+--- a/apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp
++++ b/apps/DiskSense.Gui/dialogs/settings/settings_dialog.cpp
+@@ -44,9 +44,7 @@ SettingsDialog::SettingsDialog(Preferences& preferences, QWidget* parent)
+ 
+     for (const I18nManager::LanguageInfo& language : I18nManager::availableLanguages())
+         m_language->addItem(language.name, language.code);
+-    m_language->setCurrentIndex(std::max(0, m_language->findData(preferences.language())));
+     m_language->setToolTip(tr("It changes when the program starts again"));
+-    m_startFolder->setFolder(preferences.startFolder());
+     m_fileTypes->setPlaceholderText(tr("All of them. For example: .jpg, .png"));
+     m_problem->hide();
+     auto* buttons =
+@@ -69,9 +67,10 @@ SettingsDialog::SettingsDialog(Preferences& preferences, QWidget* parent)
+ 
+     connect(buttons, &QDialogButtonBox::accepted, this, &SettingsDialog::accept);
+     connect(buttons, &QDialogButtonBox::rejected, this, &SettingsDialog::reject);
+-    connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, this, [this] { fill({}); });
++    connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, this,
++            [this] { fill(Preferences::systemLanguage(), QDir::homePath(), {}); });
+     connect(&preferences, &Preferences::notSaved, this, &SettingsDialog::complain);
+-    fill(preferences.scanFilters());
++    fill(preferences.language(), preferences.startFolder(), preferences.scanFilters());
+ }
+ 
+ QWidget* SettingsDialog::createExcludedFolders() {
+@@ -98,7 +97,9 @@ QWidget* SettingsDialog::createExcludedFolders() {
+     return box;
+ }
+ 
+-void SettingsDialog::fill(const ScanFilters& filters) {
++void SettingsDialog::fill(const QString& language, const QString& startFolder, const ScanFilters& filters) {
++    m_language->setCurrentIndex(std::max(0, m_language->findData(language)));
++    m_startFolder->setFolder(startFolder);
+     m_excludedFolders->clear();
+     m_excludedFolders->addItems(filters.excludedFolders);
+     m_fileTypes->setText(filters.fileTypes.join(", "));
+diff --git a/apps/DiskSense.Gui/dialogs/settings/settings_dialog.h b/apps/DiskSense.Gui/dialogs/settings/settings_dialog.h
+index 0e2223d..5798515 100644
+--- a/apps/DiskSense.Gui/dialogs/settings/settings_dialog.h
++++ b/apps/DiskSense.Gui/dialogs/settings/settings_dialog.h
+@@ -28,7 +28,7 @@ public:
+ 
+ private:
+     QWidget* createExcludedFolders();
+-    void fill(const ScanFilters& filters);
++    void fill(const QString& language, const QString& startFolder, const ScanFilters& filters);
+     void complain(const QString& problem);
+     // Nothing if what is written makes no sense
+     std::optional<ScanFilters> chosenFilters();
+diff --git a/apps/DiskSense.Gui/services/preferences.cpp b/apps/DiskSense.Gui/services/preferences.cpp
+index 29fd8d8..e77564c 100644
+--- a/apps/DiskSense.Gui/services/preferences.cpp
++++ b/apps/DiskSense.Gui/services/preferences.cpp
+@@ -44,9 +44,9 @@ QString Preferences::startFolder() const { return value(startFolderKey, QDir::ho
+ 
+ bool Preferences::setStartFolder(const QString& folder) { return setValue(startFolderKey, folder); }
+ 
+-QString Preferences::language() const {
+-    return value(languageKey, QLocale::languageToCode(QLocale::system().language())).toString();
+-}
++QString Preferences::language() const { return value(languageKey, systemLanguage()).toString(); }
++
++QString Preferences::systemLanguage() { return QLocale::languageToCode(QLocale::system().language()); }
+ 
+ bool Preferences::setLanguage(const QString& code) { return setValue(languageKey, code); }
+ 
+diff --git a/apps/DiskSense.Gui/services/preferences.h b/apps/DiskSense.Gui/services/preferences.h
+index 2c43f18..d52755f 100644
+--- a/apps/DiskSense.Gui/services/preferences.h
++++ b/apps/DiskSense.Gui/services/preferences.h
+@@ -33,6 +33,7 @@ public:
+ 
+     // A code such as "es". It is the language of the system until the person chooses another one
+     QString language() const;
++    static QString systemLanguage();
+     bool setLanguage(const QString& code);
+ 
+     bool showsWelcome() const;
 diff --git a/modules/frontend/include/modules/frontend/widgets/folder_picker.h b/modules/frontend/include/modules/frontend/widgets/folder_picker.h
 index 2e4fa33..639910c 100644
 --- a/modules/frontend/include/modules/frontend/widgets/folder_picker.h
@@ -60,14 +140,58 @@ index 242ae56..e48a766 100644
  
      CHECK(report.problems == "");
      CHECK(report.controls == 9);
-diff --git a/tests/gui/settings/test_settings.cpp b/tests/gui/settings/test_settings.cpp
-index 09cd3b8..b5ee53f 100644
---- a/tests/gui/settings/test_settings.cpp
-+++ b/tests/gui/settings/test_settings.cpp
-@@ -84,6 +84,20 @@ TEST_CASE("the dialog shows what was chosen, and forgets it with Restore Default
-     CHECK(preferences.scanFilters().maxFileSize == 0);
+diff --git a/tests/gui/services/test_preferences.cpp b/tests/gui/services/test_preferences.cpp
+index b0db5a5..58af6f9 100644
+--- a/tests/gui/services/test_preferences.cpp
++++ b/tests/gui/services/test_preferences.cpp
+@@ -104,6 +104,18 @@ TEST_CASE("a file of settings that somebody has written by hand cannot leave a s
+     CHECK(filters.minFileSize == 0);
  }
  
++TEST_CASE("a file with a line that is not a setting can still be saved") {
++    test_support::TemporaryFolder folder;
++    test_support::writeFile(folder.path() / "settings.conf", "this is not a setting\n[ui]\nlanguage=en\n");
++    Preferences preferences(settingsIn(folder));
++    const QSignalSpy problems(&preferences, &Preferences::notSaved);
++
++    CHECK(preferences.setLanguage("es"));
++
++    CHECK(problems.isEmpty());
++    CHECK(Preferences(settingsIn(folder)).language() == "es");
++}
++
+ TEST_CASE("the window hears of a change once, and of nothing when all is the same") {
+     test_support::TemporaryFolder folder;
+     Preferences preferences(settingsIn(folder));
+diff --git a/tests/gui/settings/test_settings.cpp b/tests/gui/settings/test_settings.cpp
+index 09cd3b8..6423723 100644
+--- a/tests/gui/settings/test_settings.cpp
++++ b/tests/gui/settings/test_settings.cpp
+@@ -3,6 +3,7 @@
+ #include <algorithm>
+ 
+ #include <QComboBox>
++#include <QDir>
+ #include <QDialogButtonBox>
+ #include <QLabel>
+ #include <QLineEdit>
+@@ -66,6 +67,7 @@ TEST_CASE("the dialog shows what was chosen, and forgets it with Restore Default
+     Preferences& preferences = scene.services.preferences;
+     preferences.setScanFilters({{"/data/cache"}, {".jpg", ".png"}, 1024, 4096});
+     preferences.setLanguage("es");
++    preferences.setStartFolder("/data/photos");
+ 
+     const Settings settings(scene);
+     CHECK(settings.field<QLineEdit>("File types:").text().toStdString() == ".jpg, .png");
+@@ -82,6 +84,23 @@ TEST_CASE("the dialog shows what was chosen, and forgets it with Restore Default
+     CHECK(preferences.scanFilters().fileTypes.isEmpty());
+     CHECK(preferences.scanFilters().minFileSize == 0);
+     CHECK(preferences.scanFilters().maxFileSize == 0);
++    // There is no catalogue for the language of the tests, C
++    CHECK(preferences.language() == "en");
++    CHECK(preferences.startFolder() == QDir::homePath());
++}
++
 +TEST_CASE("the language and the directory that are chosen are saved") {
 +    const Scene scene;
 +    const Settings settings(scene);
@@ -80,21 +204,27 @@ index 09cd3b8..b5ee53f 100644
 +    CHECK_FALSE(settings.dialog->isVisible());
 +    CHECK(scene.services.preferences.language().toStdString() == "es");
 +    CHECK(scene.services.preferences.startFolder().toStdString() == "/data/photos");
-+}
-+
+ }
+ 
  TEST_CASE("cancelling changes nothing") {
-     const Scene scene;
-     const Settings settings(scene);
-@@ -133,14 +147,24 @@ TEST_CASE("if the settings cannot be saved, the dialog says it and stays open, a
+@@ -128,19 +147,32 @@ TEST_CASE("however long what makes no sense is, the dialog does not get wider")
+ }
+ 
+ TEST_CASE("if the settings cannot be saved, the dialog says it and stays open, and cancelling it changes nothing") {
+-    const Scene scene;
++    Scene scene;
++    Preferences& preferences = scene.services.preferences;
++    // What is saved already is not written again, so each case fails because of what it changes
++    preferences.setScanFilters({});
++    preferences.setLanguage("en");
++    preferences.setStartFolder("/data");
+     const auto file = scene.folder.path() / "settings.conf";
++    std::filesystem::remove(file);
      // Where there is a folder, not even root can write a file
      std::filesystem::create_directories(file);
      const Settings settings(scene);
--
+ 
 -    settings.field<QLineEdit>("File types:").setText(".jpg");
-+    const Preferences& preferences = scene.services.preferences;
-+    const QString language = preferences.language();
-+    const QString startFolder = preferences.startFolder();
-+
 +    SUBCASE("the type of file") { settings.field<QLineEdit>("File types:").setText(".jpg"); }
 +    SUBCASE("the language") {
 +        auto& choices = settings.field<QComboBox>("Language:");
@@ -108,12 +238,12 @@ index 09cd3b8..b5ee53f 100644
      settings.press(QDialogButtonBox::Cancel);
 -    CHECK(scene.services.preferences.scanFilters().fileTypes.isEmpty());
 +    CHECK(preferences.scanFilters().fileTypes.isEmpty());
-+    CHECK(preferences.language() == language);
-+    CHECK(preferences.startFolder() == startFolder);
++    CHECK(preferences.language() == "en");
++    CHECK(preferences.startFolder() == "/data");
  }
  
  TEST_CASE("a folder can be taken out of the list, and none can be there twice") {
-@@ -171,7 +195,7 @@ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish
+@@ -171,7 +203,7 @@ TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish
      const auto report = test_support::checkDialog(
          "settings", useIt,
          {.data = {"Español", "English"},

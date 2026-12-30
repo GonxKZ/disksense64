@@ -1,0 +1,26 @@
+diff --git a/apps/DiskSense.Gui/folder.cmake b/apps/DiskSense.Gui/folder.cmake
+index 3aeaa61..c0cba83 100644
+--- a/apps/DiskSense.Gui/folder.cmake
++++ b/apps/DiskSense.Gui/folder.cmake
+@@ -17,7 +17,7 @@ function(disksense_add_window_folder)
+ 
+     file(GLOB catalogues CONFIGURE_DEPENDS ${name}_*.ts)
+     if(catalogues)
+-        qt_add_translations(${library} TS_FILES ${catalogues} RESOURCE_PREFIX /translations)
++        qt_add_translations(${library} SOURCE_TARGETS ${library} TS_FILES ${catalogues} RESOURCE_PREFIX /translations)
+     endif()
+ 
+     # An object library gives its objects only to who links it directly, so they are named apart
+diff --git a/modules/frontend/CMakeLists.txt b/modules/frontend/CMakeLists.txt
+index fe3e1dd..bde1307 100644
+--- a/modules/frontend/CMakeLists.txt
++++ b/modules/frontend/CMakeLists.txt
+@@ -18,7 +18,7 @@ add_library(modules_frontend STATIC
+     widgets/wrapped_label.cpp
+ )
+ target_include_directories(modules_frontend PUBLIC include)
+-qt_add_translations(modules_frontend TS_FILES frontend_es.ts RESOURCE_PREFIX /translations)
++qt_add_translations(modules_frontend SOURCE_TARGETS modules_frontend TS_FILES frontend_es.ts RESOURCE_PREFIX /translations)
+ target_link_libraries(modules_frontend
+     PUBLIC core_gfx Qt6::Widgets
+     PRIVATE lib_utils
