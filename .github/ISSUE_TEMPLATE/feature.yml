@@ -1,0 +1,21 @@
+name: Feature
+description: Something that the programs should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or in Spanish.
+        Each page of the [guide](https://github.com/GonxKZ/disksense64/tree/master/docs/guia) ends with what is already known to be missing.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: What you cannot do today, and how you manage without it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: The command, or what the window would show.
