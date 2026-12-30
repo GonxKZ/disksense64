@@ -49,7 +49,7 @@ DiskSense.Cli cleanup ~/Descargas --json --quiet > restos.json
 | `cleanup` | `folder`, `simulated`, `bytes` y `candidates`: de cada resto, `path`, `type`, que es `file` o `folder`, y `size` |
 | `export` | `path`, `format` y `files` |
 
-`files` cuenta archivos, y `bytes` y `size` son bytes. Si algo falla no hay documento, solo el mensaje.
+`files` cuenta archivos, y `bytes` y `size` son bytes. Si una ruta tiene bytes que no son texto, el documento la repite, exacta, en `folder_base64` o en `path_base64`. El formato está en [Exportar](#exportar). Si algo falla no hay documento, solo el mensaje.
 
 ### Exportar
 
@@ -69,5 +69,5 @@ En Linux un nombre puede llevar bytes que no son texto, y ni JSON ni CSV los adm
 
 ## Qué falta
 
-- Ninguna orden acaba todavía con 3. Si `scan` no puede leer una carpeta de dentro, escribe un aviso, sigue con las demás y acaba con 0.
+- Ninguna orden acaba todavía con 3. Si `scan` no puede leer una carpeta de dentro, escribe un aviso, sigue con las demás y acaba con 0. `cleanup` se la salta sin avisar y también acaba con 0.
 - `scan` escribe esos avisos también con `--quiet`.

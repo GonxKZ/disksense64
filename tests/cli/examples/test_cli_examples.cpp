@@ -13,6 +13,13 @@ using test_support::runShell;
 
 static fs::path guides() { return fs::path(REPOSITORY) / "docs" / "guia"; }
 
+static std::string textOfTheGuides() {
+    std::string text;
+    for (const auto& page : fs::directory_iterator(guides()))
+        text += readFile(page.path());
+    return text;
+}
+
 static std::vector<std::string> linesOf(const std::string& text) {
     std::istringstream stream(text);
     std::vector<std::string> lines;
@@ -104,11 +111,29 @@ TEST_CASE("every example of the help, the README and the guide works as it is") 
 }
 #endif
 
+#ifndef _WIN32 // which does not have this name
+TEST_CASE("the guides name every field that scan and cleanup write with --json") {
+    const test_support::TemporaryFolder folder;
+    const std::string odd = (folder.path() / "caf\xE9").string(); // it is not UTF-8, so there are more fields
+    test_support::writeFile(fs::path(odd) / "old.tmp", "x");
+    const std::string documents = runCli({"scan", odd, "--json"}).output + runCli({"cleanup", odd, "--json"}).output;
+
+    static const std::regex field("\"([a-z0-9_]+)\": ");
+    const std::set<std::string> fields(std::sregex_token_iterator(documents.begin(), documents.end(), field, 1),
+                                       std::sregex_token_iterator());
+    CHECK(fields.contains("folder_base64"));
+    CHECK(fields.contains("path_base64"));
+    const std::string text = textOfTheGuides();
+    for (const auto& name : fields) {
+        CAPTURE(name);
+        CHECK(text.find('`' + name + '`') != std::string::npos);
+    }
+}
+#endif
+
 TEST_CASE("the guides name every command and option, and none that does not exist") {
     std::string help = runCli({"--help"}).output;
-    std::string text;
-    for (const auto& page : fs::directory_iterator(guides()))
-        text += readFile(page.path());
+    const std::string text = textOfTheGuides();
     for (const auto& name : commands()) {
         CHECK(text == doctest::Contains(('`' + name).c_str()));
         help += runCli({name, "--help"}).output;
