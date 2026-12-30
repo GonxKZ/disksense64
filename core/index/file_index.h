@@ -96,7 +96,8 @@ public:
 
     // What is put between these two belongs to a scan of the folder. When it ends, the entries of the folder that it
     // has not found are removed, except those that it could not check: none after a cancelled scan, and none of what is
-    // in the unread paths. Without a scan, put() works the same and nothing is removed.
+    // in the unread paths. Without a scan, put() works the same and nothing is removed. There is one scan at a time: if
+    // another one begins, the first one stays as unfinished and removes nothing.
     IndexError beginScan(const std::string& folder);
     IndexError finishScan(const ScanOutcome& outcome = {});
 

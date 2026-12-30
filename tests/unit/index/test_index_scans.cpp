@@ -159,6 +159,23 @@ TEST_CASE("the size of a scan can go beyond what SQLite adds up") {
     CHECK(findScans(index).at(0).bytes == 2 * largest);
 }
 
+TEST_CASE("a scan that begins before the last one has ended takes its place") {
+    TemporaryFolder folder;
+    FileIndex index(folder.path());
+    scan(index, "/a", {"/a/1", "/a/2"});
+    CHECK(index.beginScan("/a").reason == "");
+    index.put(fileEntry("/a/1", 10));
+    scan(index, "/b", {"/b/3"});
+
+    CHECK(findPaths(index) == Paths{"/a/1", "/a/2", "/b/3"});
+    const auto scans = findScans(index);
+    REQUIRE(scans.size() == 3);
+    CHECK(scans[1].folder == "/a");
+    CHECK(scans[1].state == ScanState::Unfinished);
+    CHECK(scans[2].state == ScanState::Completed);
+    CHECK(index.finishScan().reason == "No scan has begun");
+}
+
 TEST_CASE("a scan that has not begun cannot end") {
     TemporaryFolder folder;
     FileIndex index(folder.path());

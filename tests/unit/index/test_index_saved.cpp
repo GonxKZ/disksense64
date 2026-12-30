@@ -2,7 +2,9 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
+#include <utility>
 
 #include "tests/support/test_support.h"
 #include "tests/unit/index/index_support.h"
@@ -139,26 +141,27 @@ TEST_CASE("a name comes back byte by byte") {
         "/a/" + std::string(255, 'x'),     // The longest name that Linux allows
     };
     TemporaryFolder folder;
+    Paths expected;
     {
         FileIndex index(folder.path());
-        for (const auto& name : names)
-            index.put(fileEntry(name));
+        for (const auto& name : names) {
+            for (const auto& path : {name, name + "/inside"}) { // As a file and as a folder
+                index.put(fileEntry(path));
+                expected.push_back(path);
+            }
+        }
     }
+    std::sort(expected.begin(), expected.end());
 
-    const FileIndex index(folder.path());
-    CHECK(findPaths(index).size() == names.size());
+    FileIndex index(folder.path());
+    CHECK(findPaths(index) == expected);
     for (const auto& name : names) {
         CAPTURE(name);
-        const auto found = findPaths(index);
-        CHECK(std::find(found.begin(), found.end(), name) != found.end());
-        // It is also found inside a folder with that name, and removed without taking any other
-        CHECK(findPaths(index, {.folder = name}).empty());
-    }
-
-    FileIndex writer(folder.path());
-    for (size_t left = names.size(); left > 0; --left) {
-        writer.removePath(names[left - 1]);
-        CHECK(findPaths(writer).size() == left - 1);
+        CHECK(findPaths(index, {.folder = name}) == Paths{name + "/inside"});
+        index.removeTree(name); // It does not take any other
+        expected.erase(std::find(expected.begin(), expected.end(), name));
+        expected.erase(std::find(expected.begin(), expected.end(), name + "/inside"));
+        CHECK(findPaths(index) == expected);
     }
 }
 
