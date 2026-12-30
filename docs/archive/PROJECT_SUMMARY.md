@@ -1,3 +1,5 @@
+Este documento no describe el programa actual. Para eso están el [README](../../README.md) y las [guías](../guia/).
+
 # DiskSense64 - Cross-Platform Disk Analysis Suite
 
 ## 🎉 Proyecto Completado Exitosamente

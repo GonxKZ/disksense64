@@ -59,14 +59,23 @@ jobs:
           for protection in 'Position-Independent Executable' GNU_RELRO BIND_NOW __stack_chk_fail '_chk@'; do
             grep --max-count=1 -e "$protection" build/console.txt
           done
-      # timeout ends with 124 when it has to close the program itself
+      # In a new home, the window does not open until somebody closes the welcome dialog
+      - name: Leave the welcome dialog out
+        if: matrix.compiler == 'GCC'
+        run: |
+          mkdir --parents ~/.config/DiskSense
+          printf '[onboarding]\nshowOnStartup=false\ncompleted=true\n' > ~/.config/DiskSense/DiskSense64.conf
+      # timeout ends with 124 when it has to close the program itself. Qt says which windows it shows
       - name: The window is still open after 10 seconds
         if: matrix.compiler == 'GCC'
         env:
           QT_QPA_PLATFORM: offscreen
+          QT_LOGGING_RULES: qt.widgets.showhide=true
         run: |
-          timeout 10 build/gui/bin/DiskSense.Gui || code=$?
+          timeout 10 build/gui/bin/DiskSense.Gui 2> build/window.txt || code=$?
+          tail --lines=20 build/window.txt
           test "$code" -eq 124
+          grep --max-count=1 'visibility of MainWindow.* to true' build/window.txt
       - name: Valgrind finds no errors in the window
         if: matrix.compiler == 'GCC'
         env:
