@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <system_error>
 
 // Cross-platform file handle wrapper
 #ifdef _WIN32
@@ -27,23 +28,27 @@ const char PATH_SEPARATOR_STR[] = "/";
 // Cross-platform file information structure
 struct file_info_t {
     std::string name;
-    uint64_t size;
-    bool is_directory;
-    uint64_t creation_time;
-    uint64_t last_modified_time;
-    uint64_t last_access_time;
-    
+    uint64_t size = 0;
+    bool is_directory = false;
+    // As the system gives them: seconds since 1970 in Linux, and hundreds of nanoseconds since 1601 in Windows
+    uint64_t creation_time = 0; // 0 if the file system does not keep it
+    uint64_t last_modified_time = 0;
+    uint64_t last_access_time = 0;
+
 #ifdef _WIN32
-    uint32_t attributes;
+    uint32_t attributes = 0;
 #else
-    uint32_t permissions;
+    uint32_t permissions = 0;
 #endif
+
+    std::error_code error; // Why list_directory() could not read the rest
 };
 
 // Cross-platform file operations
 class FileUtils {
 public:
-    // Open a file
+    // Open a file that exists. Pipes, devices and folders give an invalid handle, because reading from some of them
+    // never ends.
     static file_handle_t open_file(const std::string& path, bool read_only = true);
     
     // Close a file
@@ -54,32 +59,37 @@ public:
     
     // Get file size
     static uint64_t get_file_size(file_handle_t handle);
-    
-    // Read file data
+
+    // Read up to size bytes and say how many there were. They are fewer only at the end of the file, or with an error.
+    // Several threads can read the same open file at once.
+    static size_t read_at(file_handle_t handle, void* buffer, size_t size, uint64_t offset, std::error_code& error);
+
+    // Read exactly size bytes. It does not tell the end of the file from an error: read_at() does
     static bool read_file_data(file_handle_t handle, void* buffer, size_t size, uint64_t offset = 0);
     
     // Get file information
     static bool get_file_info(const std::string& path, file_info_t& info);
-    
-    // List directory contents
-    static std::vector<file_info_t> list_directory(const std::string& path);
-    
+
+    // List directory contents. What cannot be read is there too, with its error. If the folder cannot be read whole,
+    // the reason goes to error.
+    static std::vector<file_info_t> list_directory(const std::string& path, std::error_code* error = nullptr);
+
     // Get path separator
     static char get_path_separator();
     
     // Join paths
     static std::string join_paths(const std::string& path1, const std::string& path2);
-    
-    // Get file extension
+
+    // Get file extension, with its dot
     static std::string get_file_extension(const std::string& path);
-    
-    // Convert to platform-specific path
+
+    // Convert to platform-specific path. Only Windows has two separators: in Linux a backslash is part of the name
     static std::string to_platform_path(const std::string& path);
 
     // Create a directory
     static bool create_directory(const std::string& path);
 
-    // Create a memory-mapped file
+    // Create a file to map in memory. It fails if there is already one with that name
     static file_handle_t create_mapped_file(const std::string& path, size_t size);
 
     // Map a view of a file
@@ -92,16 +102,16 @@ public:
 // Cross-platform string utilities
 class StringUtils {
 public:
-    // Convert UTF-8 to wide string (Windows) or keep as-is (Linux)
+#ifdef _WIN32
+    // Convert UTF-8 to the text of the Windows functions, and back
     static std::wstring to_wide_string(const std::string& str);
-    
-    // Convert wide string to UTF-8 (Windows) or keep as-is (Linux)
     static std::string to_utf8_string(const std::wstring& wstr);
-    
-    // Case-insensitive string comparison
+#endif
+
+    // Case-insensitive string comparison, for the same letters as to_lower()
     static bool iequals(const std::string& a, const std::string& b);
-    
-    // Convert to lowercase
+
+    // Convert to lowercase the letters of English and, in UTF-8, the ones with accents of western Europe
     static std::string to_lower(const std::string& str);
     
     // Split string by delimiter

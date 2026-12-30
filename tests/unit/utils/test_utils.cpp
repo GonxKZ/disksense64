@@ -38,6 +38,12 @@ int test_string_utils() {
     std::string str2 = "HELLO";
     assert(StringUtils::iequals(str1, str2));
 
+    // Names in Spanish have letters that take two bytes. Bytes that are not text stay as they are
+    assert(StringUtils::iequals("CAMIÓN.ÑU", "camión.ñu"));
+    assert(!StringUtils::iequals("cana", "caña"));
+    assert(StringUtils::to_lower("ÁÉÍÓÚÜÑ 3×2") == "áéíóúüñ 3×2");
+    assert(StringUtils::to_lower("\377A\303") == "\377a\303");
+
     // Test to lower
     std::string upper = "HELLO WORLD";
     std::string lower = StringUtils::to_lower(upper);

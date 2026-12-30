@@ -1,6 +1,6 @@
 #include "utils.h"
 #include <algorithm>
-#include <cctype>
+#include <cerrno>
 #include <cstring>
 
 #ifdef _WIN32
@@ -18,28 +18,35 @@
 #include <sys/mman.h>
 #endif
 
+// What a name can come after in a path
+#ifdef _WIN32
+static const char SEPARATORS[] = "/\\";
+#else
+static const char SEPARATORS[] = "/";
+#endif
+
 // FileUtils implementation
 file_handle_t FileUtils::open_file(const std::string& path, bool read_only) {
 #ifdef _WIN32
     std::wstring wpath = StringUtils::to_wide_string(path);
     DWORD access = read_only ? GENERIC_READ : (GENERIC_READ | GENERIC_WRITE);
     DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
-    DWORD creation = read_only ? OPEN_EXISTING : OPEN_ALWAYS;
-    
-    HANDLE handle = CreateFileW(
-        wpath.c_str(),
-        access,
-        share,
-        nullptr,
-        creation,
-        FILE_ATTRIBUTE_NORMAL,
-        nullptr
-    );
-    
+
+    HANDLE handle = CreateFileW(wpath.c_str(), access, share, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle != INVALID_HANDLE_VALUE && GetFileType(handle) != FILE_TYPE_DISK) {
+        CloseHandle(handle);
+        return INVALID_FILE_HANDLE;
+    }
+
     return handle;
 #else
-    int flags = read_only ? O_RDONLY : (O_RDONLY | O_WRONLY);
-    int fd = open(path.c_str(), flags);
+    // Without O_NONBLOCK, opening a pipe waits until somebody opens its other end
+    const int fd = open(path.c_str(), (read_only ? O_RDONLY : O_RDWR) | O_CLOEXEC | O_NONBLOCK);
+    struct stat st;
+    if (fd != -1 && (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode))) {
+        close(fd);
+        return INVALID_FILE_HANDLE;
+    }
     return fd;
 #endif
 }
@@ -84,30 +91,46 @@ uint64_t FileUtils::get_file_size(file_handle_t handle) {
     return 0;
 }
 
+size_t FileUtils::read_at(file_handle_t handle, void* buffer, size_t size, uint64_t offset, std::error_code& error) {
+    error.clear();
+    size_t done = 0;
+    while (done < size) {
+        char* target = static_cast<char*>(buffer) + done;
+#ifdef _WIN32
+        // Each call says where it reads, so the threads do not move the position for each other
+        OVERLAPPED position{};
+        position.Offset = static_cast<DWORD>(offset + done);
+        position.OffsetHigh = static_cast<DWORD>((offset + done) >> 32);
+        DWORD count = 0;
+        if (!ReadFile(handle, target, static_cast<DWORD>(std::min<size_t>(size - done, 1 << 30)), &count, &position)) {
+            const DWORD code = GetLastError();
+            if (code != ERROR_HANDLE_EOF)
+                error.assign(static_cast<int>(code), std::system_category());
+            break;
+        }
+#else
+        const ssize_t count = pread(handle, target, size - done, static_cast<off_t>(offset + done));
+        if (count == -1) {
+            if (errno == EINTR)
+                continue;
+            error.assign(errno, std::system_category());
+            break;
+        }
+#endif
+        if (count == 0)
+            break;
+        done += static_cast<size_t>(count);
+    }
+    return done;
+}
+
 bool FileUtils::read_file_data(file_handle_t handle, void* buffer, size_t size, uint64_t offset) {
     if (!is_valid_handle(handle) || !buffer || size == 0) {
         return false;
     }
-    
-#ifdef _WIN32
-    LARGE_INTEGER liOffset;
-    liOffset.QuadPart = offset;
-    if (!SetFilePointerEx(handle, liOffset, nullptr, FILE_BEGIN)) {
-        return false;
-    }
-    
-    DWORD bytesRead;
-    BOOL result = ReadFile(handle, buffer, static_cast<DWORD>(size), &bytesRead, nullptr);
-    return result && bytesRead == size;
-#else
-    off_t seekResult = lseek(handle, static_cast<off_t>(offset), SEEK_SET);
-    if (seekResult == -1) {
-        return false;
-    }
-    
-    ssize_t readResult = read(handle, buffer, size);
-    return readResult == static_cast<ssize_t>(size);
-#endif
+
+    std::error_code error;
+    return read_at(handle, buffer, size, offset, error) == size;
 }
 
 bool FileUtils::get_file_info(const std::string& path, file_info_t& info) {
@@ -117,8 +140,8 @@ bool FileUtils::get_file_info(const std::string& path, file_info_t& info) {
     if (!GetFileAttributesExW(wpath.c_str(), GetFileExInfoStandard, &attrs)) {
         return false;
     }
-    
-    info.name = path.substr(path.find_last_of("/\\") + 1);
+
+    info.name = path.substr(path.find_last_of(SEPARATORS) + 1);
     info.size = (static_cast<uint64_t>(attrs.nFileSizeHigh) << 32) | attrs.nFileSizeLow;
     info.is_directory = (attrs.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
     info.creation_time = (static_cast<uint64_t>(attrs.ftCreationTime.dwHighDateTime) << 32) | attrs.ftCreationTime.dwLowDateTime;
@@ -126,35 +149,39 @@ bool FileUtils::get_file_info(const std::string& path, file_info_t& info) {
     info.last_access_time = (static_cast<uint64_t>(attrs.ftLastAccessTime.dwHighDateTime) << 32) | attrs.ftLastAccessTime.dwLowDateTime;
     info.attributes = attrs.dwFileAttributes;
 #else
-    struct stat st;
-    if (stat(path.c_str(), &st) != 0) {
+    struct statx data;
+    if (statx(AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS | STATX_BTIME, &data) != 0) {
         return false;
     }
-    
-    info.name = path.substr(path.find_last_of('/') + 1);
-    info.size = static_cast<uint64_t>(st.st_size);
-    info.is_directory = S_ISDIR(st.st_mode);
-    info.creation_time = static_cast<uint64_t>(st.st_ctime);
-    info.last_modified_time = static_cast<uint64_t>(st.st_mtime);
-    info.last_access_time = static_cast<uint64_t>(st.st_atime);
-    info.permissions = st.st_mode;
+
+    info.name = path.substr(path.find_last_of(SEPARATORS) + 1);
+    info.size = data.stx_size;
+    info.is_directory = S_ISDIR(data.stx_mode);
+    info.creation_time = (data.stx_mask & STATX_BTIME) != 0 ? static_cast<uint64_t>(data.stx_btime.tv_sec) : 0;
+    info.last_modified_time = static_cast<uint64_t>(data.stx_mtime.tv_sec);
+    info.last_access_time = static_cast<uint64_t>(data.stx_atime.tv_sec);
+    info.permissions = data.stx_mode;
 #endif
     
     return true;
 }
 
-std::vector<file_info_t> FileUtils::list_directory(const std::string& path) {
+std::vector<file_info_t> FileUtils::list_directory(const std::string& path, std::error_code* error) {
     std::vector<file_info_t> files;
-    
+    std::error_code problem;
+
 #ifdef _WIN32
     std::wstring wpath = StringUtils::to_wide_string(path + "\\*");
     WIN32_FIND_DATAW findData;
     HANDLE hFind = FindFirstFileW(wpath.c_str(), &findData);
     
     if (hFind == INVALID_HANDLE_VALUE) {
+        problem.assign(static_cast<int>(GetLastError()), std::system_category());
+        if (error)
+            *error = problem;
         return files;
     }
-    
+
     do {
         if (wcscmp(findData.cFileName, L".") != 0 && wcscmp(findData.cFileName, L"..") != 0) {
             file_info_t info;
@@ -168,28 +195,39 @@ std::vector<file_info_t> FileUtils::list_directory(const std::string& path) {
             files.push_back(info);
         }
     } while (FindNextFileW(hFind, &findData));
-    
+    if (GetLastError() != ERROR_NO_MORE_FILES)
+        problem.assign(static_cast<int>(GetLastError()), std::system_category());
+
     FindClose(hFind);
 #else
     DIR* dir = opendir(path.c_str());
     if (!dir) {
+        problem.assign(errno, std::system_category());
+        if (error)
+            *error = problem;
         return files;
     }
-    
-    struct dirent* entry;
-    while ((entry = readdir(dir)) != nullptr) {
+
+    errno = 0; // readdir() does not touch it at the end of the folder
+    while (const dirent* entry = readdir(dir)) {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
-            std::string fullPath = path + "/" + entry->d_name;
             file_info_t info;
-            if (get_file_info(fullPath, info)) {
-                files.push_back(info);
+            if (!get_file_info(join_paths(path, entry->d_name), info)) {
+                info.name = entry->d_name;
+                info.error.assign(errno, std::system_category());
             }
+            files.push_back(info);
         }
+        errno = 0;
     }
-    
+    if (errno != 0)
+        problem.assign(errno, std::system_category());
+
     closedir(dir);
 #endif
-    
+
+    if (error)
+        *error = problem;
     return files;
 }
 
@@ -209,11 +247,10 @@ std::string FileUtils::join_paths(const std::string& path1, const std::string& p
 }
 
 std::string FileUtils::get_file_extension(const std::string& path) {
-    size_t pos = path.find_last_of('.');
-    if (pos != std::string::npos) {
-        return path.substr(pos);
-    }
-    return "";
+    const size_t name = path.find_last_of(SEPARATORS) + 1;    // 0 if there are no folders
+    const size_t letters = path.find_first_not_of('.', name); // .bashrc has no extension
+    const size_t dot = path.rfind('.');
+    return dot != std::string::npos && dot > letters ? path.substr(dot) : "";
 }
 
 std::string FileUtils::to_platform_path(const std::string& path) {
@@ -222,9 +259,7 @@ std::string FileUtils::to_platform_path(const std::string& path) {
     std::replace(result.begin(), result.end(), '/', '\\');
     return result;
 #else
-    std::string result = path;
-    std::replace(result.begin(), result.end(), '\\', '/');
-    return result;
+    return path;
 #endif
 }
 
@@ -240,15 +275,8 @@ bool FileUtils::create_directory(const std::string& path) {
 file_handle_t FileUtils::create_mapped_file(const std::string& path, size_t size) {
 #ifdef _WIN32
     std::wstring wpath = StringUtils::to_wide_string(path);
-    HANDLE hFile = CreateFileW(
-        wpath.c_str(),
-        GENERIC_READ | GENERIC_WRITE,
-        0,
-        nullptr,
-        CREATE_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        nullptr
-    );
+    HANDLE hFile = CreateFileW(wpath.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
         return INVALID_FILE_HANDLE;
     }
@@ -262,7 +290,7 @@ file_handle_t FileUtils::create_mapped_file(const std::string& path, size_t size
 
     return hFile;
 #else
-    int fd = open(path.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0644);
+    int fd = open(path.c_str(), O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
     if (fd == -1) {
         return -1;
     }
@@ -305,43 +333,38 @@ void FileUtils::unmap_view_of_file(void* view, size_t size) {
 }
 
 // StringUtils implementation
-std::wstring StringUtils::to_wide_string(const std::string& str) {
 #ifdef _WIN32
+std::wstring StringUtils::to_wide_string(const std::string& str) {
     if (str.empty()) return std::wstring();
     
     int size_needed = MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), NULL, 0);
     std::wstring wstr(size_needed, 0);
     MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstr[0], size_needed);
     return wstr;
-#else
-    return std::wstring(str.begin(), str.end());
-#endif
 }
 
 std::string StringUtils::to_utf8_string(const std::wstring& wstr) {
-#ifdef _WIN32
     if (wstr.empty()) return std::string();
     
     int size_needed = WideCharToMultiByte(CP_UTF8, 0, &wstr[0], (int)wstr.size(), NULL, 0, NULL, NULL);
     std::string str(size_needed, 0);
     WideCharToMultiByte(CP_UTF8, 0, &wstr[0], (int)wstr.size(), &str[0], size_needed, NULL, NULL);
     return str;
-#else
-    return std::string(wstr.begin(), wstr.end());
+}
 #endif
-}
 
-bool StringUtils::iequals(const std::string& a, const std::string& b) {
-    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
-                      [](char a, char b) {
-                          return std::tolower(a) == std::tolower(b);
-                      });
-}
+bool StringUtils::iequals(const std::string& a, const std::string& b) { return to_lower(a) == to_lower(b); }
 
 std::string StringUtils::to_lower(const std::string& str) {
     std::string result = str;
-    std::transform(result.begin(), result.end(), result.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
+    for (size_t i = 0; i < str.size(); ++i) {
+        const auto byte = static_cast<unsigned char>(str[i]);
+        const auto previous = static_cast<unsigned char>(i > 0 ? str[i - 1] : 0);
+        // From À to Þ they are C3 80 to C3 9E, and the small ones are 32 places after. In the middle, C3 97 is a ×
+        const bool accented = previous == 0xC3 && byte >= 0x80 && byte <= 0x9E && byte != 0x97;
+        if (accented || (byte >= 'A' && byte <= 'Z'))
+            result[i] = static_cast<char>(byte + 0x20);
+    }
     return result;
 }
 
