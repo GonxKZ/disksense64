@@ -90,12 +90,16 @@ std::error_code Place::look(FileStatus& status) const {
     return {};
 }
 
-std::error_code move_without_replacing(const Place& from, const Place& to) {
+std::error_code move_without_replacing(const Place& from, const Place& to, const Place&) {
     // Without MOVEFILE_REPLACE_EXISTING nor MOVEFILE_COPY_ALLOWED it neither replaces nor goes to another disk
     if (!::MoveFileExW(from.path().c_str(), to.path().c_str(), MOVEFILE_WRITE_THROUGH))
         return last_error();
     return {};
 }
+
+std::error_code hide(const Place& place, const Place& hidden) { return move_without_replacing(place, hidden, hidden); }
+
+std::error_code show(const Place& hidden, const Place& place) { return move_without_replacing(hidden, place, hidden); }
 
 std::error_code exchange_in_one_step(const Place&, const Place&) {
     return std::make_error_code(std::errc::not_supported);

@@ -227,3 +227,18 @@ TEST_CASE("a private folder is created with those on the way to it, and it can e
     CHECK(platform::create_private_folder(folder.path() / "file"));
     CHECK(platform::create_private_folder("relative") == std::errc::invalid_argument);
 }
+
+TEST_CASE("the folders that a file needs are removed again if nobody uses them") {
+    const TemporaryFolder folder;
+    fs::create_directories(folder.path() / "there");
+    const std::vector<fs::path> missing = platform::missing_folders(folder.path() / "there/one/two/a.txt");
+    CHECK(missing == std::vector<fs::path>{folder.path() / "there/one", folder.path() / "there/one/two"});
+    CHECK(platform::missing_folders("not-there/a.txt") == std::vector<fs::path>{"not-there"});
+    CHECK(platform::missing_folders("a.txt").empty());
+
+    fs::create_directories(missing.back());
+    writeFile(folder.path() / "there/one/mine", "x");
+    platform::remove_empty_folders(missing);
+    CHECK(readTree(folder.path()) == std::map<std::string, std::string>{
+                                         {"there", "(folder)"}, {"there/one", "(folder)"}, {"there/one/mine", "x"}});
+}

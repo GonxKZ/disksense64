@@ -180,24 +180,130 @@ TEST_CASE("an exchange in several steps can be cut at any of them, and it is men
         CHECK(systemStatus(folder.path() / "file").st_nlink == 1);
         if (!wasCut) {
             CHECK(after == finished);
-            CHECK(cut > 6); // three moves of two steps
+            CHECK(cut > 4); // three moves, and one of them needs two steps
             break;
         }
     }
 }
 
-TEST_CASE("a move that was cut with the file in both places is finished") {
+TEST_CASE("a move in several steps can be cut at any of them, and it is finished or has not begun") {
+    for (int cut = 1;; ++cut) {
+        CAPTURE(cut);
+        const TemporaryFolder folder;
+        const Place from = placeAt(folder.path() / "a");
+        const Place to = placeAt(folder.path() / "b");
+        const Place hidden = placeAt(folder.path() / "hidden");
+        writeFile(folder.path() / "a", "content");
+        const bool wasCut = test_support::cutAt(cut, [&] {
+            if (!test_support::pretendOldDisk() || platform::move_without_replacing(from, to, hidden))
+                _exit(1);
+        });
+        // It is never without a name that somebody can see
+        const auto before = readTree(folder.path());
+        CHECK((before.contains("a") || before.contains("b")));
+
+        CHECK_FALSE(platform::finish_move(from, to, hidden));
+
+        const auto after = readTree(folder.path());
+        const std::map<std::string, std::string> finished{{"b", "content"}};
+        CHECK((after == finished || after == std::map<std::string, std::string>{{"a", "content"}}));
+        if (!wasCut) {
+            CHECK(after == finished);
+            CHECK(cut > 3);
+            break;
+        }
+    }
+}
+
+TEST_CASE("so can the move of a folder, whether it was hidden or not") {
+    for (const bool from_hidden : {false, true}) {
+        for (int cut = 1;; ++cut) {
+            CAPTURE(cut);
+            CAPTURE(from_hidden);
+            const TemporaryFolder folder;
+            const Place from = placeAt(folder.path() / "a");
+            const Place to = placeAt(folder.path() / "b");
+            const Place hidden = placeAt(folder.path() / "hidden");
+            writeFile(folder.path() / "a/inside", "content");
+            const bool wasCut = test_support::cutAt(cut, [&] {
+                if (!test_support::pretendOldDisk() ||
+                    (from_hidden ? platform::show(from, to) : platform::move_without_replacing(from, to, hidden)))
+                    _exit(1);
+            });
+
+            if (from_hidden)
+                CHECK_FALSE(platform::finish_showing(from, to));
+            else
+                CHECK_FALSE(platform::finish_move(from, to, hidden));
+
+            // Without the empty folder that the disk needed
+            CHECK(fs::exists(folder.path() / "a") != fs::exists(folder.path() / "b"));
+            CHECK(readFile(folder.path() / (fs::exists(folder.path() / "b") ? "b/inside" : "a/inside")) == "content");
+            if (!wasCut) {
+                CHECK(fs::exists(folder.path() / "b"));
+                CHECK(cut > 2);
+                break;
+            }
+        }
+    }
+}
+
+TEST_CASE("two files are not a move that was cut, however much they look the same") {
     const TemporaryFolder folder;
     writeFile(folder.path() / "a", "content");
-    fs::create_hard_link(folder.path() / "a", folder.path() / "b");
-    CHECK_FALSE(platform::finish_move(placeAt(folder.path() / "a"), placeAt(folder.path() / "b")));
-    CHECK(readTree(folder.path()) == std::map<std::string, std::string>{{"b", "content"}});
-
-    // Two different files are not a move, however much they look the same
-    writeFile(folder.path() / "a", "content");
-    CHECK_FALSE(platform::finish_move(placeAt(folder.path() / "a"), placeAt(folder.path() / "b")));
-    CHECK_FALSE(platform::finish_move(placeAt(folder.path() / "a"), placeAt(folder.path() / "nothing")));
+    writeFile(folder.path() / "b", "content");
+    const auto finish = [&](const char* from, const char* to) {
+        return platform::finish_move(placeAt(folder.path() / from), placeAt(folder.path() / to),
+                                     placeAt(folder.path() / "hidden"));
+    };
+    CHECK_FALSE(finish("a", "b"));
+    CHECK_FALSE(finish("a", "nothing"));
+    CHECK_FALSE(finish("nothing", "b"));
+    CHECK_FALSE(platform::finish_showing(placeAt(folder.path() / "a"), placeAt(folder.path() / "b")));
     CHECK(readTree(folder.path()) == std::map<std::string, std::string>{{"a", "content"}, {"b", "content"}});
+}
+
+TEST_CASE("what somebody saves with the old name in the middle of a move goes back to it") {
+    const TemporaryFolder folder;
+    const Place from = placeAt(folder.path() / "a");
+    const Place to = placeAt(folder.path() / "b");
+    const Place hidden = placeAt(folder.path() / "hidden");
+    writeFile(folder.path() / "b", "mine");
+    writeFile(folder.path() / "hidden", "from somebody else");
+
+    SUBCASE("if it is free") {
+        CHECK_FALSE(platform::finish_move(from, to, hidden));
+        CHECK(readTree(folder.path()) ==
+              std::map<std::string, std::string>{{"a", "from somebody else"}, {"b", "mine"}});
+    }
+    SUBCASE("or next to it, if they have saved another one") {
+        writeFile(folder.path() / "a", "the last one");
+        CHECK_FALSE(platform::finish_move(from, to, hidden));
+        auto tree = readTree(folder.path());
+        CHECK(tree.size() == 3);
+        CHECK(tree["a"] == "the last one");
+        CHECK(tree["b"] == "mine");
+        tree.erase("a");
+        tree.erase("b");
+        CHECK(tree.begin()->first.starts_with("a."));
+        CHECK(tree.begin()->second == "from somebody else");
+    }
+}
+
+TEST_CASE("a name goes away only if it is the one of that file") {
+    const TemporaryFolder folder;
+    writeFile(folder.path() / "a", "mine");
+    writeFile(folder.path() / "b", "theirs");
+    FileStatus status;
+    REQUIRE_FALSE(platform::look_at(folder.path() / "a", status));
+    const auto remove = [&](const char* name) {
+        return platform::remove_name_of(status.identity, placeAt(folder.path() / name),
+                                        placeAt(folder.path() / "hidden"));
+    };
+    CHECK(remove("b") == std::errc::no_such_file_or_directory);
+    CHECK(remove("nothing") == std::errc::no_such_file_or_directory);
+    CHECK_FALSE(remove("a"));
+    CHECK(readTree(folder.path()) == std::map<std::string, std::string>{{"b", "theirs"}});
 }
 
 TEST_CASE("a copy keeps the permissions, the exact date and the attributes") {

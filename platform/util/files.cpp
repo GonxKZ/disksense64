@@ -1,8 +1,8 @@
 #include "platform/util/files_system.h"
 
+#include <algorithm>
 #include <cstring>
 #include <random>
-#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -41,45 +41,105 @@ std::error_code look_at(const fs::path& path, FileStatus& status) {
     return error ? error : place.look(status);
 }
 
-std::error_code finish_move(const Place& from, const Place& to) {
-    FileStatus here;
-    FileStatus there;
-    const bool in_both = !from.look(here) && !to.look(there) && here.identity.device == there.identity.device &&
-                         here.identity.file == there.identity.file;
-    return in_both ? remove_name(from) : std::error_code();
+bool is_file(const Place& place, const FileIdentity& file) {
+    FileStatus status;
+    return !place.look(status) && status.identity.device == file.device && status.identity.file == file.file;
 }
 
-// Where the old file waits when an exchange takes more than one step
-static Place waiting_room(const Place& aside) { return aside.sibling(fs::path(aside.name()) += ".old"); }
+bool are_same_file(const Place& one, const Place& other) {
+    FileStatus status;
+    return !one.look(status) && is_file(other, status.identity);
+}
+
+fs::path hidden_name(const std::string& mark) { return ".disksense64-" + mark; }
+
+// The disks that need several steps put a folder on an empty and private one. If that is all that there is in a place,
+// takes it away.
+static void discard_empty_folder(const Place& place) {
+    FileStatus status;
+    if (!place.look(status) && status.kind == FileKind::folder && (status.permissions & 0777) == 0700)
+        discard(place);
+}
+
+std::error_code finish_showing(const Place& hidden, const Place& place) {
+    FileStatus status;
+    if (hidden.look(status))
+        return {};
+    if (status.kind == FileKind::folder)
+        discard_empty_folder(place);
+    return is_file(place, status.identity) ? remove_name(hidden) : std::error_code();
+}
+
+std::error_code give_back(const Place& hidden, const Place& place) {
+    std::error_code error = show(hidden, place);
+    if (error == std::errc::file_exists)
+        error = show(hidden, place.sibling(marked_name(place.name(), "." + random_mark().substr(0, 8), 0)));
+    return error;
+}
+
+std::error_code remove_name_of(const FileIdentity& file, const Place& place, const Place& hidden) {
+    const std::error_code not_there = std::make_error_code(std::errc::no_such_file_or_directory);
+    if (!is_file(place, file))
+        return not_there;
+    if (const std::error_code error = hide(place, hidden))
+        return error;
+    const std::error_code error = is_file(hidden, file) ? remove_name(hidden) : not_there;
+    if (!error)
+        return error;
+    const std::error_code lost = give_back(hidden, place);
+    return lost ? lost : error;
+}
+
+std::error_code move_without_replacing(const Place& from, const Place& to) {
+    return move_without_replacing(from, to, from.sibling(hidden_name(random_mark())));
+}
+
+std::error_code finish_move(const Place& from, const Place& to, const Place& hidden) {
+    FileStatus status;
+    if (are_same_file(hidden, to))
+        return remove_name(hidden);
+    if (!hidden.look(status))
+        return give_back(hidden, from);
+    if (from.look(status))
+        return {};
+    if (status.kind == FileKind::folder)
+        discard_empty_folder(to);
+    if (!is_file(to, status.identity))
+        return {};
+    const std::error_code error = remove_name_of(status.identity, from, hidden);
+    return error == std::errc::no_such_file_or_directory ? std::error_code() : error;
+}
+
+void discard(const Place& place) { [[maybe_unused]] const std::error_code error = remove_name(place); }
+
+Place waiting_room(const Place& aside) { return aside.sibling(fs::path(aside.name()) += ".old"); }
 
 std::error_code exchange(const Place& aside, const Place& file) {
     if (const std::error_code error = exchange_in_one_step(aside, file); error != std::errc::not_supported)
         return error;
     const Place old = waiting_room(aside);
-    if (const std::error_code error = move_without_replacing(file, old))
+    if (const std::error_code error = hide(file, old))
         return error;
-    if (const std::error_code error = move_without_replacing(aside, file)) {
-        mend_exchange(aside, file);
-        return error;
+    if (const std::error_code error = show(aside, file)) {
+        const std::error_code mending = mend_exchange(aside, file);
+        return mending ? mending : error;
     }
-    return move_without_replacing(old, aside);
+    return hide(old, aside);
 }
 
 std::error_code mend_exchange(const Place& aside, const Place& file) {
     const Place old = waiting_room(aside);
     FileStatus status;
-    // Any of the three moves can be the one that was cut: first and last, here, and the second one below
-    std::error_code error = finish_move(old, file);
-    if (!error)
-        error = finish_move(old, aside);
+    // It can have been cut when the old one was already going back
+    std::error_code error = finish_showing(old, file);
     if (error || old.look(status) == std::errc::no_such_file_or_directory)
         return error;
-    error = finish_move(aside, file);
+    error = finish_showing(aside, file);
     if (error)
         return error;
     // If the new one is still aside, the old one goes back. If it is already in its place, only the last move is left.
     const bool reverting = !aside.look(status);
-    return move_without_replacing(old, reverting ? file : aside);
+    return reverting ? show(old, file) : hide(old, aside);
 }
 
 std::error_code compare(const Place& one, const Place& other, bool& same) {
@@ -118,6 +178,27 @@ std::error_code compare(const Place& one, const Place& other, bool& same) {
         }
     }
     return error;
+}
+
+std::vector<fs::path> missing_folders(const fs::path& path) {
+    std::vector<fs::path> missing;
+    std::error_code error;
+    fs::path folder = path.parent_path();
+    while (folder.has_relative_path() && !fs::exists(folder, error) && !error) {
+        missing.push_back(folder);
+        folder = folder.parent_path();
+    }
+    std::reverse(missing.begin(), missing.end());
+    return missing;
+}
+
+void remove_empty_folders(const std::vector<fs::path>& folders) {
+    for (auto folder = folders.rbegin(); folder != folders.rend(); ++folder) {
+        Place place;
+        FileStatus status;
+        if (!Place::open(*folder, place) && !place.look(status) && status.kind == FileKind::folder)
+            discard(place);
+    }
 }
 
 std::string random_mark() {

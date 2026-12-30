@@ -136,39 +136,73 @@ std::error_code Place::look(FileStatus& status) const {
     return {};
 }
 
-std::error_code move_without_replacing(const Place& from, const Place& to) {
-    if (::renameat2(folder_of(from), name_of(from), folder_of(to), name_of(to), RENAME_NOREPLACE) == 0)
+// std::errc::not_supported if the disk cannot do it like that: NFS, some of FUSE and others
+static std::error_code rename_with(unsigned flags, const Place& from, const Place& to) {
+    if (::renameat2(folder_of(from), name_of(from), folder_of(to), name_of(to), flags) == 0)
         return {};
-    if (errno != EINVAL && errno != ENOSYS)
-        return last_error();
+    return errno == EINVAL || errno == ENOSYS ? std::make_error_code(std::errc::not_supported) : last_error();
+}
 
-    // The disk cannot do it in one step: NFS, NTFS and some others
+// The only thing that a folder replaces is an empty folder, and this one is ours
+static std::error_code move_folder(const Place& from, const Place& to) {
+    if (::mkdirat(folder_of(to), name_of(to), 0700) != 0)
+        return last_error();
+    if (::renameat(folder_of(from), name_of(from), folder_of(to), name_of(to)) == 0)
+        return {};
+    const std::error_code error = last_error();
+    ::unlinkat(folder_of(to), name_of(to), AT_REMOVEDIR);
+    return error;
+}
+
+std::error_code hide(const Place& place, const Place& hidden) {
+    const std::error_code error = rename_with(RENAME_NOREPLACE, place, hidden);
+    if (error != std::errc::not_supported)
+        return error;
+    return ::renameat(folder_of(place), name_of(place), folder_of(hidden), name_of(hidden)) == 0 ? std::error_code()
+                                                                                                 : last_error();
+}
+
+std::error_code show(const Place& hidden, const Place& place) {
+    if (const std::error_code error = rename_with(RENAME_NOREPLACE, hidden, place); error != std::errc::not_supported)
+        return error;
+    FileStatus status;
+    if (const std::error_code error = hidden.look(status))
+        return error;
+    if (status.kind == FileKind::folder)
+        return move_folder(hidden, place);
+    if (const std::error_code error = add_name(hidden, place))
+        return error;
+    const std::error_code error = remove_name(hidden);
+    if (error && are_same_file(hidden, place))
+        discard(place);
+    return error;
+}
+
+std::error_code move_without_replacing(const Place& from, const Place& to, const Place& hidden) {
+    if (const std::error_code error = rename_with(RENAME_NOREPLACE, from, to); error != std::errc::not_supported)
+        return error;
     FileStatus status;
     if (const std::error_code error = from.look(status))
         return error;
-    if (status.kind == FileKind::folder) {
-        // The only thing that a folder replaces is an empty folder, and this one is ours
-        if (::mkdirat(folder_of(to), name_of(to), 0700) != 0)
-            return last_error();
-        if (::renameat(folder_of(from), name_of(from), folder_of(to), name_of(to)) == 0)
-            return {};
-        const std::error_code error = last_error();
-        ::unlinkat(folder_of(to), name_of(to), AT_REMOVEDIR);
+    if (status.kind == FileKind::folder)
+        return move_folder(from, to);
+    // The old name has to go in the end, so it is better to know now that it cannot
+    if (const std::error_code error = check_can_remove(from))
         return error;
-    }
     if (const std::error_code error = add_name(from, to))
         return error;
-    if (const std::error_code error = remove_name(from)) {
-        remove_name(to);
+    const std::error_code error = remove_name_of(status.identity, from, hidden);
+    if (!error)
         return error;
-    }
-    return {};
+    // Somebody can have saved another file with the old name. After the first step it does not matter. Before it, that
+    // one is the file that has now both names, and it only needs its own.
+    [[maybe_unused]] const std::error_code undone = finish_move(to, from, to.sibling(hidden.name()));
+    const bool has_moved = error == std::errc::no_such_file_or_directory && is_file(to, status.identity);
+    return has_moved ? std::error_code() : error;
 }
 
 std::error_code exchange_in_one_step(const Place& one, const Place& other) {
-    if (::renameat2(folder_of(one), name_of(one), folder_of(other), name_of(other), RENAME_EXCHANGE) == 0)
-        return {};
-    return errno == EINVAL || errno == ENOSYS ? std::make_error_code(std::errc::not_supported) : last_error();
+    return rename_with(RENAME_EXCHANGE, one, other);
 }
 
 std::error_code add_name(const Place& file, const Place& name) {

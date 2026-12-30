@@ -1,7 +1,7 @@
 #ifndef PLATFORM_UTIL_FILES_SYSTEM_H
 #define PLATFORM_UTIL_FILES_SYSTEM_H
 
-// What files.cpp asks of each system. Nobody else needs it.
+// What files.cpp and the files of each system ask of each other. Nobody else needs it.
 
 #include "platform/util/files.h"
 
@@ -12,6 +12,10 @@ std::error_code open_folder(std::filesystem::path& path, std::shared_ptr<const O
 
 // std::errc::not_supported if the disk does not know how to do it
 std::error_code exchange_in_one_step(const Place& one, const Place& other);
+
+// Whether that name belongs now to that file, however much somebody has written in it
+bool is_file(const Place& place, const FileIdentity& file);
+bool are_same_file(const Place& one, const Place& other);
 
 std::error_code read_link(const Place& link, std::filesystem::path& target);
 

@@ -1,6 +1,8 @@
 #ifndef TESTS_UNIT_PLATFORM_CUT_PROCESS_H
 #define TESTS_UNIT_PLATFORM_CUT_PROCESS_H
 
+#include "tests/unit/platform/old_disk.h"
+
 #include <cerrno>
 #include <csignal>
 #include <functional>
@@ -14,47 +16,46 @@
 
 namespace test_support {
 
-// Whether a call to the system changes what there is in the disk
-inline bool changesFiles(const __ptrace_syscall_info& call) {
-    switch (call.entry.nr) {
-    case SYS_openat:
-        return (call.entry.args[2] & O_CREAT) != 0;
-    case SYS_write:
-    case SYS_ftruncate:
-    case SYS_fchmod:
-    case SYS_fchown:
-    case SYS_fsetxattr:
-    case SYS_fremovexattr:
-    case SYS_utimensat:
-    case SYS_mkdirat:
-    case SYS_renameat2:
-    case SYS_linkat:
-    case SYS_symlinkat:
-    case SYS_unlinkat:
+// From now on, the process stops before each call to the system that would change what there is in the disk, so that
+// whoever follows it with ptrace can decide. A move that an old disk refuses does not count.
+inline bool stopBeforeChanges() {
+    std::vector<sock_filter> filter{
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, nr)),
+    };
+    for (const unsigned call : {
+             SYS_write,   SYS_ftruncate, SYS_fchmod,   SYS_fchown,    SYS_fsetxattr, SYS_fremovexattr, SYS_utimensat,
+             SYS_mkdirat, SYS_renameat2, SYS_linkat,   SYS_symlinkat, SYS_unlinkat,
 #ifdef SYS_rename // the newer architectures only have the ones above
-    case SYS_mkdir:
-    case SYS_rename:
-    case SYS_renameat:
-    case SYS_link:
-    case SYS_symlink:
-    case SYS_unlink:
-    case SYS_rmdir:
+             SYS_mkdir,   SYS_rename,    SYS_renameat, SYS_link,      SYS_symlink,   SYS_unlink,       SYS_rmdir,
 #endif
-        return true;
-    default:
-        return false;
+         }) {
+        filter.push_back(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, call, 0, 1));
+        filter.push_back(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRACE));
     }
+    // Opening a file changes something if it can create it
+    filter.insert(filter.end(),
+                  {
+                      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_openat, 0, 3),
+                      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, args) + 2 * sizeof(__u64)),
+                      BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, O_CREAT, 0, 1),
+                      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRACE),
+                      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+                  });
+    return filterCalls(std::move(filter));
 }
 
-// Runs `work` in another process and kills it just before the call number `cut` that would change something in the
-// disk. Nothing of that process runs afterwards, not even destructors. Returns false if the work ended before that.
-inline bool cutAt(int cut, const std::function<void()>& work) {
+// Runs `work` in another process and stops it just before each of those calls, from the number `point` on. Then it runs
+// `meanwhile`, and if that returns true, the work goes on; if not, it is killed there, and nothing of that process runs
+// afterwards, not even destructors. Returns false if the work ended before that call.
+inline bool stopAt(int point, const std::function<void()>& work, const std::function<bool()>& meanwhile) {
     const pid_t child = fork();
     if (child < 0)
         throw std::runtime_error("fork failed");
     if (child == 0) {
         ptrace(PTRACE_TRACEME, 0, nullptr, nullptr);
         raise(SIGSTOP);
+        if (!stopBeforeChanges())
+            _exit(1);
         work();
         _exit(0);
     }
@@ -67,26 +68,28 @@ inline bool cutAt(int cut, const std::function<void()>& work) {
         }
         return status;
     };
-    constexpr int kCallStop = SIGTRAP | 0x80;
     int calls = 0;
     int status = wait();
-    ptrace(PTRACE_SETOPTIONS, child, nullptr, PTRACE_O_TRACESYSGOOD | PTRACE_O_EXITKILL);
+    ptrace(PTRACE_SETOPTIONS, child, nullptr, PTRACE_O_TRACESECCOMP | PTRACE_O_EXITKILL);
     while (WIFSTOPPED(status)) {
         const int stop = WSTOPSIG(status);
-        __ptrace_syscall_info info{};
-        if (stop == kCallStop && ptrace(PTRACE_GET_SYSCALL_INFO, child, sizeof(info), &info) > 0 &&
-            info.op == PTRACE_SYSCALL_INFO_ENTRY && changesFiles(info) && ++calls == cut) {
+        const bool before_change = status >> 8 == (SIGTRAP | (PTRACE_EVENT_SECCOMP << 8));
+        if (before_change && ++calls >= point && !meanwhile()) {
             kill(child, SIGKILL);
             wait();
             return true;
         }
         // A signal that comes from the work itself goes on to it
-        ptrace(PTRACE_SYSCALL, child, nullptr, stop == kCallStop || stop == SIGSTOP ? 0 : stop);
+        ptrace(PTRACE_CONT, child, nullptr, before_change || stop == SIGSTOP ? 0 : stop);
         status = wait();
     }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-        throw std::runtime_error("the work that had to be cut failed by itself");
-    return false;
+        throw std::runtime_error("the work that had to be stopped failed by itself");
+    return calls >= point;
+}
+
+inline bool cutAt(int point, const std::function<void()>& work) {
+    return stopAt(point, work, [] { return false; });
 }
 
 } // namespace test_support
