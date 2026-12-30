@@ -31,7 +31,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Commit and system
-      description: What `git rev-parse --short HEAD` says in the folder that you built, and your operating system.
+      label: Version and system
+      description: What `DiskSense.Cli --version` says, and your operating system. If you have built the program, also what `git rev-parse --short HEAD` says in that folder.
     validations:
       required: true

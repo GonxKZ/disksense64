@@ -4,7 +4,7 @@
 
 Use the [private form](https://github.com/GonxKZ/disksense64/security/advisories/new) of GitHub, which only you and the maintainer can read. Please do not open an issue: everybody can read it from the first moment.
 
-Say which commit and which system you use, how to reproduce the problem, and what somebody could do with it. If it takes a file, attach it.
+Say which version or commit and which system you use, how to reproduce the problem, and what somebody could do with it. If it takes a file, attach it.
 
 One person maintains DiskSense64, so there is no promised date for an answer, and no reward.
 
@@ -16,7 +16,7 @@ What is already known is in the [guide](guia), in Spanish. The last part of each
 
 ## Which versions get the fixes
 
-No version has been published yet, so the fixes go to the `master` branch. Once there are versions, only the latest one gets them.
+Only the latest [published version](https://github.com/GonxKZ/disksense64/releases). Until there is one, the fixes go to the `master` branch.
 
 ## What the safety mode does
 
