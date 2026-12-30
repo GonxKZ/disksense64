@@ -1,6 +1,6 @@
 # Índice
 
-El índice es la lista de archivos que ha encontrado el [escaneo](escaneo.md), con una entrada por ruta. Lo leen la búsqueda de duplicados, el mapa, las tendencias, los informes programados y las exportaciones.
+El índice es la lista de archivos que ha encontrado el [escaneo](escaneo.md), con una entrada por ruta. De ahí salen, entre otras cosas, el mapa y las exportaciones.
 
 ## Qué hace hoy
 
@@ -49,5 +49,6 @@ El escaneo sigue, y el programa usa lo que ha encontrado hasta que se cierra. En
 
 ## Qué falta
 
+- La búsqueda de duplicados y la de los archivos más grandes todavía no lo usan. Tampoco se puede buscar un archivo por su nombre, aunque el índice ya sabe hacerlo.
 - Un archivo que ya no existe sigue en el índice. El índice sabe retirar lo que un escaneo entero ya no encuentra, pero los dos programas aún no le dicen cuándo empieza ni cuándo acaba cada uno.
 - Si no se puede guardar, la consola escribe el motivo pero acaba con 0, y la ventana no lo enseña: hay que abrirla desde una terminal para verlo.
