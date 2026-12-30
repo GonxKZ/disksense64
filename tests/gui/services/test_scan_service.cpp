@@ -40,13 +40,16 @@ struct Scene {
     }
 };
 
-// Reading it takes seconds, because it asks for the hash of files that say they are very big. They take up nothing
+// Reading it takes seconds, because it asks for the hash of files that say they are big. They take up nothing.
+//
+// They are many and not very big, because the first one has to be read soon in a slow computer too
+constexpr int slowFiles = 512;
 ScanRequest slowRequest(const Scene& scene) {
     const fs::path slow = scene.folder.path() / "slow";
-    for (int i = 0; i < 64; ++i) {
+    for (int i = 0; i < slowFiles; ++i) {
         const fs::path file = slow / (std::to_string(i) + ".bin");
         test_support::writeFile(file, "");
-        fs::resize_file(file, 64 << 20);
+        fs::resize_file(file, 8 << 20);
     }
     ScanRequest request = scene.request(slow);
     request.options.computeFullHash = true;
@@ -93,7 +96,7 @@ TEST_CASE("a cancelled scan says that it is cancelled, and not that it has finis
 
     CHECK(summary.outcome == Outcome::Cancelled);
     CHECK(summary.files > 0);
-    CHECK(summary.files < 64);
+    CHECK(summary.files < slowFiles);
     CHECK(scene.scan.state() == ScanService::State::Idle);
 }
 
