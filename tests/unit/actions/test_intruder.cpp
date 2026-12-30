@@ -3,6 +3,9 @@
 
 #include "tests/unit/actions/scene.h"
 
+#include <fcntl.h>
+#include <sys/stat.h>
+
 using namespace test_support;
 using actions::FileState;
 using actions::Operation;
@@ -65,12 +68,9 @@ void intrudeEverywhere(const Setting& setting, const std::string& name, bool old
         // In the trash nobody else saves files with names of their own. There it is enough that it is not lost.
         if (!saved.empty() && name.starts_with("files/"))
             CHECK(readFile(place) == saved);
-        std::set<std::string> waiting;
         for (const Record& record : actions::history()) {
             for (const auto& file : record.files) {
                 CHECK(file.state != FileState::interrupted);
-                if (file.state == FileState::unclear)
-                    waiting.insert(file.destination.filename().string());
                 const bool is_erased = record.operation == Operation::erase && file.state == FileState::done;
                 if (is_erased && file.path.filename() == "same.txt")
                     takeOut(expected, "same");
@@ -78,12 +78,7 @@ void intrudeEverywhere(const Setting& setting, const std::string& name, bool old
         }
         const auto now = scene.texts();
         CHECK(std::includes(now.begin(), now.end(), expected.begin(), expected.end()));
-        // If something is waiting next to its place, the journal says where
-        for (const auto& [path, content] : scene.everything()) {
-            const std::string left = fs::path(path).filename().string();
-            if (left.starts_with(".disksense64-"))
-                CHECK_MESSAGE(waiting.contains(left), path);
-        }
+        CHECK(forgotten(scene) == std::set<std::string>());
         CHECK(actions::recover().empty());
     }
     CHECK(times > 0);
@@ -95,6 +90,46 @@ void intrudeEverywhere(const Setting& setting, const std::string& name) {
         intrudeEverywhere(setting, name, old_disk, false);
         intrudeEverywhere(setting, name, old_disk, true);
     }
+}
+
+// A program has the file open since before and writes in it at that moment, so its name says nothing
+void writeEverywhere(const Setting& setting, const std::string& name, bool old_disk) {
+    int kept = 0;
+    int lost = 0;
+    int point = 1;
+    for (bool stopped = true; stopped; ++point) {
+        CAPTURE(point);
+        const Scene scene;
+        const Work work = setting(scene);
+        const int writer = open((scene.home.path() / name).c_str(), O_WRONLY | O_APPEND | O_CLOEXEC);
+        REQUIRE(writer >= 0);
+        bool wrote = false;
+        bool was_gone = false;
+        stopped = stopAt(
+            point,
+            [&] {
+                useOldDisk(old_disk);
+                work();
+            },
+            [&] {
+                struct stat status{};
+                if (!wrote) {
+                    was_gone = fstat(writer, &status) != 0 || status.st_nlink == 0;
+                    wrote = write(writer, " and more", 9) == 9;
+                }
+                return true;
+            });
+        close(writer);
+        if (!wrote || was_gone)
+            continue;
+        const auto texts = scene.texts();
+        const bool is_there = std::any_of(texts.begin(), texts.end(),
+                                          [](const std::string& text) { return text.ends_with(" and more"); });
+        ++(is_there ? kept : lost);
+    }
+    CHECK(kept > 3);
+    // There is an instant between the last look and taking the name away
+    CHECK(lost <= 1);
 }
 
 } // namespace
@@ -126,4 +161,14 @@ TEST_CASE("somebody saves a file in the place of the one that stops being a link
 
 TEST_CASE("somebody saves a file in the place of the one that is being deleted") {
     intrudeEverywhere(eraseSome, "files/same.txt");
+}
+
+TEST_CASE("what a program writes in a file that it already had open is not lost") {
+    for (const bool old_disk : {false, true}) {
+        CAPTURE(old_disk);
+        writeEverywhere(trashSome, "files/same.txt", old_disk);
+        writeEverywhere(quarantineInAnotherDisk, "files/notes.txt", old_disk);
+        writeEverywhere(linkOne, "files/same.txt", old_disk);
+        writeEverywhere(eraseSome, "files/same.txt", old_disk);
+    }
 }

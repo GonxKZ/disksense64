@@ -73,6 +73,23 @@ public:
     OtherDisk disk;
 };
 
+// What still has a hidden name although the journal does not say that something is waiting there
+inline std::set<std::string> forgotten(const Scene& scene) {
+    std::set<std::string> names;
+    for (const auto& [path, content] : scene.everything()) {
+        const std::string name = fs::path(path).filename().string();
+        if (name.starts_with(".disksense64-"))
+            names.insert(name);
+    }
+    for (const actions::Record& record : actions::history()) {
+        for (const actions::RecordedFile& file : record.files) {
+            if (file.state == actions::FileState::unclear)
+                names.erase(file.destination.filename().string());
+        }
+    }
+    return names;
+}
+
 using Work = std::function<Report()>;
 // Leaves the scene ready and returns what has to be stopped
 using Setting = std::function<Work(const Scene&)>;

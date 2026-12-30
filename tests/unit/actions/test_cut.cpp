@@ -79,36 +79,42 @@ void cutEverywhere(const Setting& setting, bool old_disk) {
     CHECK(point > 8);
 }
 
-// If the file is in its place after the cut, a person goes on working with it before the program starts again
-void editAfterEachCut(const Setting& setting, const std::string& name, bool old_disk) {
+// Before the program starts again, a person goes on writing in the file or, if it is not in its place, saves another
+// one
+void workAfterEachCut(const Setting& setting, const std::string& name, bool old_disk) {
     int edited = 0;
     int point = 1;
     for (bool cut = true; cut; ++point) {
         CAPTURE(point);
         const Scene scene;
         const Work work = setting(scene);
+        const auto texts = scene.texts();
         cut = cutAt(point, [&] {
             useOldDisk(old_disk);
             work();
         });
         const fs::path file = scene.home.files() / name;
         const bool is_there = fs::exists(file);
-        if (is_there) {
-            std::ofstream(file, std::ios::app) << " and more";
-            ++edited;
-        }
-        const std::string text = is_there ? readFile(file) : "";
+        std::ofstream(file, std::ios::app) << " and more";
+        const std::string text = readFile(file);
 
-        const auto recover = [&] {
-            useOldDisk(old_disk);
+        if (old_disk) {
+            CHECK(inChild([] {
+                useOldDisk(true);
+                actions::recover();
+                return true;
+            }));
+        } else {
             actions::recover();
-        };
-        REQUIRE_FALSE(cutAt(1000, recover));
+        }
 
+        CHECK(readFile(file) == text);
+        const auto now = scene.texts();
         if (is_there)
-            CHECK(readFile(file) == text);
+            ++edited;
         else
-            CHECK(scene.texts().contains(name.starts_with("notes") ? "notes" : "same"));
+            CHECK(std::includes(now.begin(), now.end(), texts.begin(), texts.end()));
+        CHECK(forgotten(scene) == std::set<std::string>());
     }
     CHECK(edited > 0);
 }
@@ -158,15 +164,15 @@ TEST_CASE("undoing a restore: it can be cut at any step") {
     SUBCASE("in another disk") { cutEverywhere(undoing(restoreInAnotherDisk), false); }
 }
 
-TEST_CASE("what a person writes in a file after a cut stays where it is") {
+TEST_CASE("what a person does with the file after a cut stays as they leave it") {
     for (const bool old_disk : {false, true}) {
         CAPTURE(old_disk);
-        editAfterEachCut(trashSome, "same.txt", old_disk);
-        editAfterEachCut(undoing(trashSome), "same.txt", old_disk);
-        editAfterEachCut(quarantineInAnotherDisk, "notes.txt", old_disk);
-        editAfterEachCut(undoing(quarantineInAnotherDisk), "notes.txt", old_disk);
-        editAfterEachCut(linkOne, "same.txt", old_disk);
-        editAfterEachCut(undoing(linkOne), "same.txt", old_disk);
+        workAfterEachCut(trashSome, "same.txt", old_disk);
+        workAfterEachCut(undoing(trashSome), "same.txt", old_disk);
+        workAfterEachCut(quarantineInAnotherDisk, "notes.txt", old_disk);
+        workAfterEachCut(undoing(quarantineInAnotherDisk), "notes.txt", old_disk);
+        workAfterEachCut(linkOne, "same.txt", old_disk);
+        workAfterEachCut(undoing(linkOne), "same.txt", old_disk);
     }
 }
 

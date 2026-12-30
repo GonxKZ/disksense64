@@ -404,17 +404,17 @@ Ending recover_copy(const Step& step, Spot& from, Spot& to) {
         if (placed && original.is_version(step.kind, step.identity) && !platform::sync_folder(to.place) &&
             !platform::remove_name(original.place))
             return done(to.place);
-        if (from.status)
-            return unclear(original);
+        // The original is still here, so nobody needs the copy
         if (placed)
             error = platform::hide(to.place, copy.place);
-        if (!error)
-            error = platform::show(original.place, from.place);
         if (error)
             return still_interrupted(error);
         if (copy.has_folder)
             platform::discard(copy.place);
-        return left({});
+        if (from.status)
+            return unclear(original);
+        error = platform::show(original.place, from.place);
+        return error ? still_interrupted(error) : left({});
     }
     if (copy.status) {
         if (!from.status)
@@ -436,7 +436,8 @@ std::error_code finish_exchange(Spot& file, Spot& aside) {
 Ending not_finished(const Spot& aside, std::error_code error) {
     if (error != std::errc::file_exists)
         return still_interrupted(error);
-    // Somebody has taken the place of the file, which is still waiting
+    // Somebody has taken the place of the file, which is still waiting. What was going to replace it is not needed.
+    platform::discard(aside.place);
     return {FileState::unclear, {Reason::none, error}, platform::waiting_room(aside.place).path(), {}};
 }
 

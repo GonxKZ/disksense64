@@ -52,19 +52,21 @@ TEST_CASE("between two disks the file is copied with its date, its permissions a
     CHECK(snapshot(disk.path()) == before);
 }
 
-TEST_CASE("a folder with files does not go to another disk, and a simulation says so") {
+TEST_CASE("only files, links and empty folders go to another disk, and a simulation says so") {
     const Home home;
     const OtherDisk disk;
     writeFile(disk.path() / "folder/a.txt", "a");
-    const std::vector<Item> items{itemAt(disk.path() / "folder")};
+    REQUIRE(mkfifo((disk.path() / "pipe").c_str(), 0600) == 0);
+    const std::vector<Item> items{itemAt(disk.path() / "folder"), itemAt(disk.path() / "pipe")};
 
     for (const Report& report : {actions::quarantine(items, {}), actions::quarantine(items, {}, forReal())}) {
-        REQUIRE(report.results.size() == 1);
-        CHECK(report.results[0].outcome == Outcome::skipped);
+        REQUIRE(count(report.results, Outcome::skipped) == 2);
         CHECK(report.results[0].reason == Reason::other_disk);
+        CHECK(report.results[1].reason == Reason::not_a_file);
     }
 
     CHECK(readFile(disk.path() / "folder/a.txt") == "a");
+    CHECK(fs::is_fifo(disk.path() / "pipe"));
     CHECK_FALSE(fs::exists(platform::data_folder() / "quarantine"));
 }
 
