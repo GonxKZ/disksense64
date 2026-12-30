@@ -1,0 +1,3 @@
+core/ops/dedupe.cpp move_to_trash 1
+libs/utils/utils.cpp SetEndOfFile 1
+libs/utils/utils.cpp ftruncate 1

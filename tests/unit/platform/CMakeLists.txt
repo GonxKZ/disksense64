@@ -1,2 +1,21 @@
-disksense_add_test(test_trash SOURCES test_trash.cpp LIBRARIES platform_util)
+disksense_add_test(test_trash SOURCES test_trash.cpp LIBRARIES platform_util doctest_main test_support)
 disksense_add_test(test_paths SOURCES test_paths.cpp LIBRARIES platform_util doctest_main test_support)
+disksense_add_test(test_files SOURCES test_files.cpp LIBRARIES platform_util doctest_main test_support)
+if(NOT WIN32)
+    disksense_add_test(test_files_linux SOURCES test_files_linux.cpp LIBRARIES platform_util doctest_main test_support)
+    disksense_add_test(test_trash_linux SOURCES test_trash_linux.cpp LIBRARIES platform_util doctest_main test_support)
+    # Eight threads send thousands of files to the trash
+    set_tests_properties(test_trash_linux PROPERTIES TIMEOUT 600)
+
+    # The trash of GNOME, without its windows. The test is always compiled, and runs where there is all that it needs.
+    add_executable(test_trash_gio test_trash_gio.cpp)
+    target_link_libraries(test_trash_gio PRIVATE platform_util doctest_main test_support)
+    find_program(GIO gio)
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    find_program(GVFSD_TRASH gvfsd-trash PATHS /usr/libexec /usr/lib/gvfs)
+    if(GIO AND DBUS_RUN_SESSION AND GVFSD_TRASH)
+        disksense_register_test(test_trash_gio test_trash_gio)
+    else()
+        message(STATUS "test_trash_gio does not run here: it needs gio, dbus-run-session and gvfsd-trash")
+    endif()
+endif()
