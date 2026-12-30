@@ -3,6 +3,10 @@
 #include <cerrno>
 #include <random>
 
+#ifndef _WIN32
+#include <fcntl.h>
+#endif
+
 namespace fs = std::filesystem;
 
 namespace report {
@@ -12,11 +16,14 @@ void OutputFile::Buffer::check(bool well) {
         error.assign(errno, std::generic_category());
 }
 
-void OutputFile::Buffer::open(const fs::path& path) {
+void OutputFile::Buffer::open(const fs::path& path, [[maybe_unused]] bool isNew) {
 #ifdef _WIN32
     m_file = _wfopen(path.c_str(), L"wb");
 #else
-    m_file = std::fopen(path.c_str(), "wb");
+    // fopen() would also take a file or a link that somebody else has left there, and let everybody change the new one
+    // unless the umask of the person says otherwise
+    const int descriptor = ::open(path.c_str(), O_WRONLY | O_CLOEXEC | (isNew ? O_CREAT | O_EXCL : 0), 0644);
+    m_file = descriptor < 0 ? nullptr : ::fdopen(descriptor, "wb");
 #endif
     check(m_file != nullptr);
 }
@@ -53,19 +60,28 @@ int OutputFile::Buffer::sync() {
 OutputFile::OutputFile(const fs::path& destination)
     : m_destination(destination)
     , m_stream(&m_buffer) {
-    std::error_code ignored;
-    const fs::file_status before = fs::status(destination, ignored);
+    std::error_code error;
+    const fs::file_status before = fs::status(destination, error);
+    if (before.type() == fs::file_type::none) { // nobody knows what is there, as with a link to itself
+        m_buffer.error = error;
+        return;
+    }
     if (fs::exists(before) && !fs::is_regular_file(before)) {
-        m_buffer.open(m_destination);
+        m_buffer.open(destination, false);
         return;
     }
 
-    // A link stays, and the file that it points to is the one that changes
+    // A link stays, and what changes is the file that it points to, although it does not exist yet
+    while (fs::is_symlink(fs::symlink_status(m_destination, error)))
+        m_destination = m_destination.parent_path() / fs::read_symlink(m_destination, error);
+
+    const fs::path temporary =
+        m_destination.parent_path() / (".disksense-" + std::to_string(std::random_device()()) + ".part");
+    m_buffer.open(temporary, true);
+    if (m_buffer.error)
+        return;
+    m_temporary = temporary;
     if (fs::exists(before))
-        m_destination = fs::canonical(destination, ignored);
-    m_temporary = m_destination.parent_path() / (".disksense-" + std::to_string(std::random_device()()) + ".part");
-    m_buffer.open(m_temporary);
-    if (fs::exists(before) && !m_buffer.error)
         fs::permissions(m_temporary, before.permissions(), m_buffer.error);
 }
 

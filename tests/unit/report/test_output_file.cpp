@@ -84,13 +84,48 @@ TEST_CASE("it writes to the file that a link points to, and keeps its permission
           (fs::perms::owner_read | fs::perms::owner_write));
 }
 
-TEST_CASE("a new file gets the permissions that the person gives to any other") {
+TEST_CASE("a link to a file that does not exist yet stays, and the file appears where it points to") {
     const test_support::TemporaryFolder folder;
-    const mode_t before = umask(0027);
-    OutputFile file(folder.path() / "list.csv");
+    fs::create_directory(folder.path() / "real");
+    fs::create_symlink("real/list.csv", folder.path() / "one.csv");
+    fs::create_symlink("one.csv", folder.path() / "two.csv");
+
+    OutputFile file(folder.path() / "two.csv");
+    file.stream() << "today";
     CHECK_FALSE(file.commit());
-    umask(before);
-    CHECK(fs::status(folder.path() / "list.csv").permissions() ==
-          (fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read));
+
+    CHECK(fs::is_symlink(folder.path() / "one.csv"));
+    CHECK(fs::is_symlink(folder.path() / "two.csv"));
+    CHECK(test_support::readFile(folder.path() / "real" / "list.csv") == "today");
+}
+
+TEST_CASE("a link that leads nowhere is an error, and stays") {
+    const test_support::TemporaryFolder folder;
+    fs::create_symlink("missing/list.csv", folder.path() / "lost.csv");
+    fs::create_symlink("circle.csv", folder.path() / "circle.csv");
+
+    OutputFile lost(folder.path() / "lost.csv");
+    CHECK(lost.commit() == std::errc::no_such_file_or_directory);
+    OutputFile circle(folder.path() / "circle.csv");
+    CHECK(circle.commit() == std::errc::too_many_symbolic_link_levels);
+
+    CHECK(fs::is_symlink(folder.path() / "lost.csv"));
+    CHECK(fs::is_symlink(folder.path() / "circle.csv"));
+    CHECK(std::distance(fs::directory_iterator(folder.path()), fs::directory_iterator()) == 2);
+}
+
+TEST_CASE("only its owner can change a new file, and the person can take more permissions away") {
+    using enum fs::perms;
+    const test_support::TemporaryFolder folder;
+    const auto permissionsWith = [&](mode_t mask) {
+        const fs::path destination = folder.path() / std::to_string(mask);
+        const mode_t before = umask(mask);
+        OutputFile file(destination);
+        CHECK_FALSE(file.commit());
+        umask(before);
+        return fs::status(destination).permissions();
+    };
+    CHECK(permissionsWith(0) == (owner_read | owner_write | group_read | others_read));
+    CHECK(permissionsWith(0027) == (owner_read | owner_write | group_read));
 }
 #endif

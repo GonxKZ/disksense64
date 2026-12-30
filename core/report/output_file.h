@@ -34,7 +34,8 @@ private:
     // std::ofstream only says that it could not write. This remembers why.
     class Buffer : public std::streambuf {
     public:
-        void open(const std::filesystem::path& path);
+        // A new file cannot take the place of any other
+        void open(const std::filesystem::path& path, bool isNew);
         void close();
 
         std::error_code error;
