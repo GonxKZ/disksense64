@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <utility>
 
 #include <QSignalSpy>
 #include <QTest>
@@ -143,6 +144,36 @@ TEST_CASE("cancelling twice gives up the scan that waits too") {
     CHECK(scene.end().outcome == Outcome::Cancelled);
     CHECK(scene.scan.state() == ScanService::State::Idle);
     CHECK(scene.started.count() == 1);
+}
+
+TEST_CASE("a scan that is asked for on hearing that another one has ended begins when everybody has heard it") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    bool asked = false;
+    const auto askOnce = [&] {
+        if (scene.scan.state() == ScanService::State::Idle && !std::exchange(asked, true))
+            CHECK(scene.scan.start(scene.request(scene.files)));
+    };
+    std::string expected = "started finished started finished idle ";
+    SUBCASE("in the result") { QObject::connect(&scene.scan.lastResult(), &LastResult::changed, askOnce); }
+    SUBCASE("in the summary") { QObject::connect(&scene.scan, &ScanService::finished, askOnce); }
+    SUBCASE("in the state") {
+        QObject::connect(&scene.scan, &ScanService::stateChanged, askOnce);
+        expected = "started finished idle started finished idle ";
+    }
+
+    // Each signal goes first to the one above, and then to these
+    std::string heard;
+    QObject::connect(&scene.scan, &ScanService::started, [&] { heard += "started "; });
+    QObject::connect(&scene.scan, &ScanService::finished, [&] { heard += "finished "; });
+    QObject::connect(&scene.scan, &ScanService::stateChanged, [&](ScanService::State state) {
+        if (state == ScanService::State::Idle)
+            heard += "idle ";
+    });
+    REQUIRE(scene.scan.start(scene.request(scene.files)));
+    scene.end(1);
+
+    CHECK(heard == expected);
 }
 
 TEST_CASE("a second scan does not disturb the one in progress") {

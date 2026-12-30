@@ -64,13 +64,10 @@ ScanService::~ScanService() {
 bool ScanService::start(const ScanRequest& request) {
     if (m_state == State::Scanning || m_next)
         return false;
-    if (m_state == State::Cancelling) {
+    if (m_state == State::Cancelling || m_isEnding)
         m_next = request;
-        return true;
-    }
-    begin(request);
-    emit stateChanged(m_state);
-    emit started(m_run->request);
+    else
+        begin(request);
     return true;
 }
 
@@ -110,6 +107,8 @@ void ScanService::begin(const ScanRequest& request) {
         work(*run);
         QMetaObject::invokeMethod(this, [this, run] { end(*run); }, Qt::QueuedConnection);
     });
+    emit stateChanged(m_state);
+    emit started(filtered);
 }
 
 void ScanService::work(Run& run) {
@@ -147,17 +146,16 @@ void ScanService::end(const Run& run) {
     m_clock.stop();
     m_run.reset();
     m_state = State::Idle;
-    // The one that waits begins before anybody hears that this one has ended, and could ask for a third one
-    std::shared_ptr<Run> next;
-    if (const auto waiting = std::exchange(m_next, std::nullopt)) {
-        begin(*waiting);
-        next = m_run;
-    }
-
     m_lastResult.m_summary = summary;
+
+    // On hearing this, somebody may ask for another scan. It begins when the rest have heard it too. Otherwise they
+    // would hear that the new one has started before the end of this one
+    m_isEnding = true;
     emit m_lastResult.changed();
-    emit stateChanged(m_state);
     emit finished(summary);
-    if (next)
-        emit started(next->request);
+    if (!m_next)
+        emit stateChanged(m_state);
+    m_isEnding = false;
+    if (const auto next = std::exchange(m_next, std::nullopt))
+        begin(*next);
 }

@@ -40,8 +40,8 @@ public:
     State state() const { return m_state; }
     const LastResult& lastResult() const { return m_lastResult; }
 
-    // Scans the folder. If another scan is stopping, this one begins when that one ends. If another one is in
-    // progress it does nothing and returns false.
+    // Scans the folder. If another scan is stopping, or somebody still has to hear that it has ended, this one begins
+    // after that. If another one is in progress it does nothing and returns false.
     bool start(const ScanRequest& request);
 
     // Stops the scan in progress. It has not stopped until finished() says so
@@ -52,6 +52,8 @@ public:
     void record(const std::vector<ScanEvent>& changes);
 
 signals:
+    // When a scan ends, LastResult::changed() and finished() go before this one. If another scan is waiting, it goes
+    // from one to the other without being idle
     void stateChanged(ScanService::State state);
     void started(const ScanRequest& request);
     // Ten times per second at most
@@ -72,6 +74,7 @@ private:
     State m_state = State::Idle;
     std::shared_ptr<Run> m_run;
     std::optional<ScanRequest> m_next;
+    bool m_isEnding = false; // While everybody hears that a scan has ended
     QTimer m_clock;
     // With a single thread, what it is given is done in order
     QThreadPool m_worker;
