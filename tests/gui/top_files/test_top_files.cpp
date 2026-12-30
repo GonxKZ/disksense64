@@ -39,6 +39,17 @@ TEST_CASE("the largest file goes first, and its name is read as it is") {
     CHECK(test_support::progress(scene.tab("top_files")) == "Largest files: 3 of 3");
 }
 
+TEST_CASE("a line break in a name does not take another line of its cell") {
+    const Scene scene;
+    test_support::writeFile(scene.files / "a\nb.tmp", "mine");
+
+    const QTableWidget& table = analyze(scene, scene.files);
+
+    REQUIRE(table.rowCount() == 1);
+    CHECK(cell(table, 0, 1) == scene.files.string() + "/a?b.tmp");
+    CHECK(cell(table, 0, 2) == "a?b.tmp");
+}
+
 TEST_CASE("most of the window is for the path") {
     Scene scene;
     scene.window.show();

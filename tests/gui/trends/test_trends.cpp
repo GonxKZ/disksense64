@@ -36,7 +36,7 @@ TEST_CASE("without scans it says so") {
 
 TEST_CASE("the scans of a folder are not added to those of another one") {
     Scene scene;
-    const fs::path first = scene.files / "<b>first";
+    const fs::path first = scene.files / "<b>first\nof all";
     const fs::path second = scene.files / "second";
     test_support::writeFile(first / "one.bin", std::string(100, 'a'));
     test_support::writeFile(second / "one.bin", std::string(1000, 'a'));
@@ -49,7 +49,7 @@ TEST_CASE("the scans of a folder are not added to those of another one") {
     test_support::scanFolder(scene, first);
 
     test_support::waitUntil([&] { return points(scene) == std::vector<double>{100, 150}; });
-    CHECK(title(scene) == "Size of " + first.string() + " in each scan");
+    CHECK(title(scene) == "Size of " + scene.files.string() + "/<b>first?of all in each scan");
 }
 
 TEST_CASE("a cancelled scan does not count") {
