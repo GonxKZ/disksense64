@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES export_dialog.cpp export_file.cpp LIBRARIES gui_services)

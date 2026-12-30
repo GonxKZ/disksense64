@@ -1,0 +1,1 @@
+disksense_add_test(test_similarity SOURCES test_similarity.cpp LIBRARIES gui_support)

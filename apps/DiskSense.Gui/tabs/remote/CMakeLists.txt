@@ -1,0 +1,1 @@
+disksense_add_window_folder(SOURCES remote_scan.cpp remote_tab.cpp LIBRARIES gui_services modules_frontend)

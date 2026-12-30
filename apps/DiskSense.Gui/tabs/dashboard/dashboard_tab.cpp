@@ -1,315 +1,141 @@
-#include "dashboard_tab.h"
-#include <QApplication>
+#include "tabs/dashboard/dashboard_tab.h"
 
-#include <QSysInfo>
-#include <QStorageInfo>
-#include <QFileInfoList>
-#include <QDir>
-#include <QDateTime>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
 #include <QHeaderView>
-#include <QFileDialog>
-#include <QMessageBox>
-#include <QProcess>
+#include <QLabel>
+#include <QLocale>
+#include <QPushButton>
+#include <QStorageInfo>
+#include <QTableWidget>
+#include <QTimer>
+#include <QVBoxLayout>
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
+#include "modules/frontend/text.h"
+#include "modules/frontend/widgets/folder_picker.h"
+#include "services/scan_text.h"
+#include "services/services.h"
+#include "tabs/dashboard/system_info.h"
+#include "window/registry.h"
+#include "window/window_frame.h"
 
-#ifdef Q_OS_LINUX
-#include <sys/sysinfo.h>
-#endif
+using modules::frontend::printable;
+using modules::frontend::sizeText;
 
-// DashboardTab implementation
-DashboardTab::DashboardTab(QWidget *parent)
-    : QWidget(parent)
-    , m_systemInfoWidget(nullptr)
-    , m_quickStatsWidget(nullptr)
-    , m_recentScansWidget(nullptr)
-    , m_quickAccessWidget(nullptr)
-    , m_refreshTimer(nullptr)
-{
-    setupUI();
-    connectSignals();
-    
-    // Set up auto-refresh timer (every 30 seconds)
-    m_refreshTimer = new QTimer(this);
-    connect(m_refreshTimer, &QTimer::timeout, this, &DashboardTab::refreshAll);
-    m_refreshTimer->start(30000); // 30 seconds
-    
-    // Initial refresh
-    refreshAll();
+// A label for what is not known until the program runs. Not as HTML, because it may have the name of a file
+static QLabel* createValue(const QString& text = {}) {
+    auto* label = new QLabel(text);
+    label->setTextFormat(Qt::PlainText);
+    return label;
 }
 
-DashboardTab::~DashboardTab() {
+DashboardTab::DashboardTab(Services& services, WindowFrame& window)
+    : m_services(services)
+    , m_window(window) {
+    auto* layout = new QVBoxLayout(this);
+    layout->addWidget(createSystemInfo());
+    layout->addWidget(createLastScan());
+    layout->addWidget(createRecentScans(), 1);
+    layout->addWidget(createQuickAccess());
+
+    updateSystemInfo();
+    auto* clock = new QTimer(this);
+    connect(clock, &QTimer::timeout, this, &DashboardTab::updateSystemInfo);
+    clock->start(30000);
+
+    connect(&services.scan, &ScanService::finished, this, &DashboardTab::addScan);
 }
 
-void DashboardTab::setupUI() {
-    QVBoxLayout* mainLayout = new QVBoxLayout(this);
-    
-    // Create widgets
-    m_systemInfoWidget = new SystemInfoWidget();
-    m_quickStatsWidget = new QuickStatsWidget();
-    m_recentScansWidget = new RecentScansWidget();
-    m_quickAccessWidget = new QuickAccessWidget();
-    
-    // Add widgets to layout
-    mainLayout->addWidget(m_systemInfoWidget);
-    mainLayout->addWidget(m_quickStatsWidget);
-    mainLayout->addWidget(m_recentScansWidget);
-    mainLayout->addWidget(m_quickAccessWidget);
-    
-    // Set stretch factors
-    mainLayout->setStretchFactor(m_systemInfoWidget, 1);
-    mainLayout->setStretchFactor(m_quickStatsWidget, 1);
-    mainLayout->setStretchFactor(m_recentScansWidget, 2);
-    mainLayout->setStretchFactor(m_quickAccessWidget, 1);
+QGroupBox* DashboardTab::createSystemInfo() {
+    m_memory = createValue();
+    m_disk = createValue();
+    m_updated = createValue();
+
+    auto* group = new QGroupBox(tr("System Information"));
+    auto* layout = new QFormLayout(group);
+    layout->addRow(tr("Operating System:"), createValue(QSysInfo::prettyProductName()));
+    layout->addRow(tr("CPU:"), createValue(processorName()));
+    layout->addRow(tr("Memory:"), m_memory);
+    layout->addRow(tr("Disk Space:"), m_disk);
+    layout->addRow(tr("Last updated:"), m_updated);
+    return group;
 }
 
-void DashboardTab::connectSignals() {
-    connect(m_quickAccessWidget, &QuickAccessWidget::scanRequested, 
-            this, &DashboardTab::scanRequested);
-    connect(m_quickAccessWidget, &QuickAccessWidget::settingsRequested, 
-            this, &DashboardTab::settingsRequested);
-    connect(m_quickAccessWidget, &QuickAccessWidget::exportRequested, 
-            this, &DashboardTab::exportRequested);
+QGroupBox* DashboardTab::createLastScan() {
+    m_lastScan = createValue(tr("There are no scans yet."));
+    m_lastScan->setWordWrap(true);
+
+    auto* group = new QGroupBox(tr("Quick Statistics"));
+    auto* layout = new QVBoxLayout(group);
+    layout->addWidget(m_lastScan);
+    return group;
 }
 
-void DashboardTab::refreshSystemInfo() {
-    m_systemInfoWidget->updateInfo();
+QGroupBox* DashboardTab::createRecentScans() {
+    m_scans = new QTableWidget(0, 5);
+    m_scans->setAccessibleName(tr("Recent Scans"));
+    m_scans->setHorizontalHeaderLabels({tr("Date"), tr("Path"), tr("Status"), tr("Files"), tr("Size")});
+    m_scans->horizontalHeader()->setStretchLastSection(true);
+    m_scans->verticalHeader()->hide();
+    m_scans->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_scans->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    // The tabulator goes to the next control, and the arrows move inside the table
+    m_scans->setTabKeyNavigation(false);
+
+    auto* group = new QGroupBox(tr("Recent Scans"));
+    auto* layout = new QVBoxLayout(group);
+    layout->addWidget(m_scans);
+    return group;
 }
 
-void DashboardTab::refreshQuickStats() {
-    m_quickStatsWidget->updateStats();
-}
+QGroupBox* DashboardTab::createQuickAccess() {
+    auto* scan = new QPushButton(tr("Scan Directory"));
+    auto* settings = new QPushButton(tr("Settings"));
+    auto* exportResults = new QPushButton(tr("Export Results"));
+    connect(scan, &QPushButton::clicked, this, [this] {
+        askForFolder(this, m_services.preferences.startFolder(),
+                     [this](const QString& folder) { m_window.scan(folder); });
+    });
+    connect(settings, &QPushButton::clicked, this, [this] { m_window.openDialog("settings"); });
+    connect(exportResults, &QPushButton::clicked, this, [this] { m_window.openDialog("export"); });
 
-void DashboardTab::refreshRecentScans() {
-    m_recentScansWidget->updateScans();
-}
-
-void DashboardTab::refreshAll() {
-    refreshSystemInfo();
-    refreshQuickStats();
-    refreshRecentScans();
-}
-
-// SystemInfoWidget implementation
-SystemInfoWidget::SystemInfoWidget(QWidget *parent)
-    : QGroupBox("System Information", parent)
-{
-    setupUI();
-    updateInfo();
-}
-
-void SystemInfoWidget::setupUI() {
-    QGridLayout* layout = new QGridLayout(this);
-    
-    m_osLabel = new QLabel();
-    m_cpuLabel = new QLabel();
-    m_memoryLabel = new QLabel();
-    m_diskSpaceLabel = new QLabel();
-    m_lastUpdatedLabel = new QLabel();
-    
-    layout->addWidget(new QLabel("Operating System:"), 0, 0);
-    layout->addWidget(m_osLabel, 0, 1);
-    layout->addWidget(new QLabel("CPU:"), 1, 0);
-    layout->addWidget(m_cpuLabel, 1, 1);
-    layout->addWidget(new QLabel("Memory:"), 2, 0);
-    layout->addWidget(m_memoryLabel, 2, 1);
-    layout->addWidget(new QLabel("Disk Space:"), 3, 0);
-    layout->addWidget(m_diskSpaceLabel, 3, 1);
-    layout->addWidget(m_lastUpdatedLabel, 4, 0, 1, 2);
-    
-    layout->setColumnStretch(1, 1);
-}
-
-void SystemInfoWidget::updateInfo() {
-    // OS Information
-    QString osInfo = QString("%1 %2 (%3)")
-        .arg(QSysInfo::prettyProductName())
-        .arg(QSysInfo::currentCpuArchitecture())
-        .arg(QSysInfo::buildAbi());
-    m_osLabel->setText(osInfo);
-    
-    // CPU Information
-#ifdef Q_OS_WIN
-    SYSTEM_INFO sysInfo;
-    GetSystemInfo(&sysInfo);
-    QString cpuInfo = QString("%1 cores").arg(sysInfo.dwNumberOfProcessors);
-    m_cpuLabel->setText(cpuInfo);
-#elif defined(Q_OS_LINUX)
-    QFile cpuInfoFile("/proc/cpuinfo");
-    if (cpuInfoFile.open(QIODevice::ReadOnly)) {
-        QTextStream in(&cpuInfoFile);
-        QString line;
-        while (in.readLineInto(&line)) {
-            if (line.startsWith("model name")) {
-                QStringList parts = line.split(":");
-                if (parts.size() > 1) {
-                    m_cpuLabel->setText(parts[1].trimmed());
-                    break;
-                }
-            }
-        }
-        cpuInfoFile.close();
-    }
-#else
-    m_cpuLabel->setText("Unknown");
-#endif
-    
-    // Memory Information
-#ifdef Q_OS_WIN
-    MEMORYSTATUSEX memInfo;
-    memInfo.dwLength = sizeof(MEMORYSTATUSEX);
-    GlobalMemoryStatusEx(&memInfo);
-    QString memoryInfo = QString("%1 GB / %2 GB")
-        .arg(memInfo.ullAvailPhys / (1024 * 1024 * 1024))
-        .arg(memInfo.ullTotalPhys / (1024 * 1024 * 1024));
-    m_memoryLabel->setText(memoryInfo);
-#elif defined(Q_OS_LINUX)
-    struct sysinfo memInfo;
-    sysinfo(&memInfo);
-    QString memoryInfo = QString("%1 GB / %2 GB")
-        .arg((memInfo.freeram * memInfo.mem_unit) / (1024 * 1024 * 1024))
-        .arg((memInfo.totalram * memInfo.mem_unit) / (1024 * 1024 * 1024));
-    m_memoryLabel->setText(memoryInfo);
-#else
-    m_memoryLabel->setText("Unknown");
-#endif
-    
-    // Disk Space Information
-    QStorageInfo storage = QStorageInfo::root();
-    QString diskInfo = QString("%1 GB / %2 GB")
-        .arg(storage.bytesAvailable() / (1024 * 1024 * 1024))
-        .arg(storage.bytesTotal() / (1024 * 1024 * 1024));
-    m_diskSpaceLabel->setText(diskInfo);
-    
-    // Last updated
-    m_lastUpdatedLabel->setText(QString("Last updated: %1")
-        .arg(QDateTime::currentDateTime().toString()));
-}
-
-// QuickStatsWidget implementation
-QuickStatsWidget::QuickStatsWidget(QWidget *parent)
-    : QGroupBox("Quick Statistics", parent)
-{
-    setupUI();
-    updateStats();
-}
-
-void QuickStatsWidget::setupUI() {
-    QGridLayout* layout = new QGridLayout(this);
-    
-    m_totalFilesLabel = new QLabel();
-    m_totalSizeLabel = new QLabel();
-    m_duplicateFilesLabel = new QLabel();
-    m_duplicateSizeLabel = new QLabel();
-    m_similarFilesLabel = new QLabel();
-    m_residueFilesLabel = new QLabel();
-    
-    layout->addWidget(new QLabel("Total Files:"), 0, 0);
-    layout->addWidget(m_totalFilesLabel, 0, 1);
-    layout->addWidget(new QLabel("Total Size:"), 0, 2);
-    layout->addWidget(m_totalSizeLabel, 0, 3);
-    
-    layout->addWidget(new QLabel("Duplicate Files:"), 1, 0);
-    layout->addWidget(m_duplicateFilesLabel, 1, 1);
-    layout->addWidget(new QLabel("Duplicate Size:"), 1, 2);
-    layout->addWidget(m_duplicateSizeLabel, 1, 3);
-    
-    layout->addWidget(new QLabel("Similar Files:"), 2, 0);
-    layout->addWidget(m_similarFilesLabel, 2, 1);
-    layout->addWidget(new QLabel("Residue Files:"), 2, 2);
-    layout->addWidget(m_residueFilesLabel, 2, 3);
-    
-    layout->setColumnStretch(1, 1);
-    layout->setColumnStretch(3, 1);
-}
-
-void QuickStatsWidget::updateStats() {
-    // Placeholder values - in a real implementation, these would come from the application's data
-    m_totalFilesLabel->setText("1,245,678");
-    m_totalSizeLabel->setText("456.78 GB");
-    m_duplicateFilesLabel->setText("12,345");
-    m_duplicateSizeLabel->setText("23.45 GB");
-    m_similarFilesLabel->setText("5,678");
-    m_residueFilesLabel->setText("8,901");
-}
-
-// RecentScansWidget implementation
-RecentScansWidget::RecentScansWidget(QWidget *parent)
-    : QGroupBox("Recent Scans", parent)
-{
-    setupUI();
-    updateScans();
-}
-
-void RecentScansWidget::setupUI() {
-    QVBoxLayout* layout = new QVBoxLayout(this);
-    
-    m_scansTable = new QTableWidget(0, 4);
-    m_scansTable->setHorizontalHeaderLabels(QStringList() << "Date" << "Path" << "Status" << "Results");
-    m_scansTable->horizontalHeader()->setStretchLastSection(true);
-    m_scansTable->verticalHeader()->setVisible(false);
-    m_scansTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_scansTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    
-    layout->addWidget(m_scansTable);
-}
-
-void RecentScansWidget::updateScans() {
-    // Clear existing items
-    m_scansTable->setRowCount(0);
-    
-    // Add sample data - in a real implementation, this would come from a database or log file
-    QStringList dates = {"2023-05-15 14:30", "2023-05-14 09:15", "2023-05-12 16:45", "2023-05-10 11:20"};
-    QStringList paths = {"/home/user/Documents", "C:\\Users\\John\\Pictures", "/media/data", "D:\\Projects"};
-    QStringList statuses = {"Completed", "Completed", "Cancelled", "Completed"};
-    QStringList results = {"125 duplicates found", "45 similar images", "89 residue files", "234 duplicates found"};
-    
-    for (int i = 0; i < dates.size(); ++i) {
-        int row = m_scansTable->rowCount();
-        m_scansTable->insertRow(row);
-        
-        m_scansTable->setItem(row, 0, new QTableWidgetItem(dates[i]));
-        m_scansTable->setItem(row, 1, new QTableWidgetItem(paths[i]));
-        m_scansTable->setItem(row, 2, new QTableWidgetItem(statuses[i]));
-        m_scansTable->setItem(row, 3, new QTableWidgetItem(results[i]));
-    }
-    
-    m_scansTable->resizeColumnsToContents();
-}
-
-// QuickAccessWidget implementation
-QuickAccessWidget::QuickAccessWidget(QWidget *parent)
-    : QGroupBox("Quick Access", parent)
-{
-    setupUI();
-}
-
-void QuickAccessWidget::setupUI() {
-    QHBoxLayout* layout = new QHBoxLayout(this);
-    
-    QPushButton* scanButton = new QPushButton("Scan Directory");
-    QPushButton* settingsButton = new QPushButton("Settings");
-    QPushButton* exportButton = new QPushButton("Export Results");
-    
-    layout->addWidget(scanButton);
-    layout->addWidget(settingsButton);
-    layout->addWidget(exportButton);
+    auto* group = new QGroupBox(tr("Quick Access"));
+    auto* layout = new QHBoxLayout(group);
+    layout->addWidget(scan);
+    layout->addWidget(settings);
+    layout->addWidget(exportResults);
     layout->addStretch();
-    
-    connect(scanButton, &QPushButton::clicked, [this]() {
-        QString dir = QFileDialog::getExistingDirectory(nullptr, "Select Directory to Scan");
-        if (!dir.isEmpty()) {
-            emit scanRequested(dir);
-        }
-    });
-    
-    connect(settingsButton, &QPushButton::clicked, [this]() {
-        emit settingsRequested();
-    });
-    
-    connect(exportButton, &QPushButton::clicked, [this]() {
-        emit exportRequested();
-    });
+    return group;
 }
+
+void DashboardTab::updateSystemInfo() {
+    const auto free = [](quint64 available, quint64 total) {
+        return total == 0 ? tr("Unknown") : tr("%1 free of %2").arg(sizeText(available), sizeText(total));
+    };
+    const MemoryInfo memory = memoryInfo();
+    const QStorageInfo disk = QStorageInfo::root();
+    m_memory->setText(free(memory.available, memory.total));
+    m_disk->setText(free(disk.bytesAvailable(), disk.bytesTotal()));
+    m_updated->setText(QLocale().toString(QDateTime::currentDateTime(), QLocale::ShortFormat));
+}
+
+void DashboardTab::addScan(const ScanSummary& summary) {
+    m_lastScan->setText(summaryText(summary));
+
+    QStringList cells = {QLocale().toString(summary.ended, QLocale::ShortFormat), printable(summary.folder),
+                         outcomeText(summary.outcome)};
+    // A folder that could not be opened is not a folder with 0 files
+    if (summary.outcome != ScanSummary::Outcome::Failed)
+        cells << QLocale().toString(summary.files) << sizeText(summary.bytes);
+    m_scans->insertRow(0);
+    for (int column = 0; column < cells.size(); ++column)
+        m_scans->setItem(0, column, new QTableWidgetItem(cells[column]));
+    m_scans->resizeColumnsToContents();
+}
+
+static QString title() { return DashboardTab::tr("Dashboard"); }
+
+static QWidget* create(Services& services, WindowFrame& window) { return new DashboardTab(services, window); }
+
+static const Registered<TabEntry> registered({"dashboard", 10, title, create});

@@ -1,16 +1,14 @@
 #ifndef MODULES_FRONTEND_WIDGETS_RESULTS_DISPLAY_H
 #define MODULES_FRONTEND_WIDGETS_RESULTS_DISPLAY_H
 
+#include <QStringList>
 #include <QWidget>
-#include <memory>
 
-class QLabel;
 class QPlainTextEdit;
-class QPushButton;
-class QProgressBar;
-class QString;
 
 namespace modules::frontend::widgets {
+
+class ProgressRow;
 
 /**
  * Standard log/progress pane shared across GUI workflows.
@@ -20,22 +18,18 @@ class ResultsDisplay : public QWidget {
 
 public:
     explicit ResultsDisplay(QWidget* parent = nullptr);
-    ~ResultsDisplay() override;
 
+    // Each message is one line, also when it has the name of a file with a line break
     void addMessage(const QString& message);
+    // It paints them all at once, so use it when there are many
+    void addMessages(const QStringList& messages);
     void clear();
-    void setProgress(int value);
-    void setProgressRange(int min, int max);
-    void showProgress(bool show);
 
-signals:
-    void cancelRequested();
+    ProgressRow* progress() const { return m_progress; }
 
 private:
-    QPlainTextEdit* m_textDisplay;
-    QProgressBar* m_progressBar;
-    QLabel* m_statusLabel;
-    QPushButton* m_cancelButton;
+    ProgressRow* m_progress;
+    QPlainTextEdit* m_messages;
 };
 
 } // namespace modules::frontend::widgets

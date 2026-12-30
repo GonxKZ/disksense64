@@ -1,1 +1,1 @@
-disksense_add_test(test_automation SOURCES test_automation.cpp LIBRARIES gui_support platform_util)
+disksense_add_test(test_automation SOURCES test_automation.cpp LIBRARIES gui_support)

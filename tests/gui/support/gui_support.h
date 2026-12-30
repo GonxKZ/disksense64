@@ -5,34 +5,71 @@
 #include <functional>
 
 #include <QAction>
+#include <QCheckBox>
+#include <QDialog>
 #include <QPushButton>
 
+#include "services/services.h"
+#include "tests/support/test_support.h"
 #include "window/mainwindow.h"
 
 namespace test_support {
 
-// The menu entry or the button with exactly this text. The test stops if there is none.
-QAction* menuEntry(MainWindow& window, const QString& text);
+QString toQString(const std::filesystem::path& path);
+
+// The program with its window, over a data folder and settings that nobody else uses. When it goes out of scope, it
+// ends as when a person closes the window.
+struct Scene {
+    TemporaryFolder folder;
+    // Where to put the files to scan. The rest of the folder is for the program
+    std::filesystem::path files = folder.path() / "files";
+    Services services{folder.path() / "data", toQString(folder.path() / "settings.conf")};
+    MainWindow window{services};
+
+    QWidget& tab(const char* name) const;
+};
+
+// The menu entry, the button or the box with exactly this text, without the letter that opens it with the keyboard.
+// The test stops if there is none.
+QAction* menuEntry(const QWidget& parent, const QString& text);
 QPushButton* button(const QWidget& parent, const QString& text);
+QCheckBox* checkBox(const QWidget& parent, const QString& text);
+
+// The field whose label has exactly this text. The test stops if there is none.
+QWidget& withLabel(const QWidget& parent, const QString& text);
+template <typename Field> Field& field(const QWidget& parent, const QString& label) {
+    return dynamic_cast<Field&>(withLabel(parent, label));
+}
+
+// The dialog with this title that is open. The test stops if there is none.
+QDialog* openDialog(const MainWindow& window, const QString& title);
 
 // What a person reads with the mouse over the menu entry. Empty if its menu does not show it.
 std::string hint(const QAction& entry);
 
-// Everything that the panels of results of all the tabs say
-std::string results(MainWindow& window);
-
-// What the line of progress says
+// What the panel of results of the tab or the dialog says, and the line of progress over it
+std::string results(const QWidget& parent);
 std::string progress(const QWidget& parent);
 
-// Types this path in the next file dialog that opens, and accepts it.
+// Writes the folder where the tab or the dialog asks for one
+void writeFolder(const QWidget& parent, const std::filesystem::path& folder);
+
+// Writes this path in the next file dialog that opens, and accepts it. If it asks whether to replace the file that is
+// there, the answer is yes.
 void answerFileDialog(const std::filesystem::path& path);
 
 // Waits until it is true, and the test stops if it takes too long. These computers may be busy, so it waits a lot.
 void waitUntil(const std::function<bool()>& condition);
+void waitForProgress(const QWidget& parent, const std::string& text);
 
-// Starts the scan as the welcome dialog does, and waits for it.
-void scanFolder(MainWindow& window, const std::filesystem::path& folder);
-void waitForScan(MainWindow& window);
+// Scans the folder as the menu does, and waits until the scan ends.
+void scanFolder(Scene& scene, const std::filesystem::path& folder);
+
+// Creates a folder that takes seconds to scan or to read, although it takes up very little.
+void createSlowFolder(const std::filesystem::path& folder);
+
+// From now on, running this program executes the lines of the script instead.
+void replaceProgram(const std::string& name, const std::string& script);
 
 } // namespace test_support
 

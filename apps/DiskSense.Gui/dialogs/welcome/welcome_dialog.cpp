@@ -1,101 +1,63 @@
-#include "welcome_dialog.h"
-#include <QFileDialog>
-#include <QHBoxLayout>
-#include <QSpacerItem>
-#include <QDir>
-#include "core/safety/safety.h"
+#include "dialogs/welcome/welcome_dialog.h"
 
-WelcomeDialog::WelcomeDialog(QWidget* parent)
+#include <QCheckBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+#include "services/services.h"
+#include "window/registry.h"
+#include "window/safety_banner.h"
+#include "window/window_frame.h"
+
+WelcomeDialog::WelcomeDialog(Preferences& preferences, QWidget* parent)
     : QDialog(parent)
-    , m_pathEdit(new QLineEdit())
-    , m_showOnStartupCheck(new QCheckBox(tr("Mostrar este asistente al inicio")))
-    , m_safetyLabel(new QLabel())
-    , m_startButton(new QPushButton(tr("Comenzar")))
-    , m_cancelButton(new QPushButton(tr("Cancelar")))
-{
-    setWindowTitle(tr("Bienvenido a DiskSense64"));
+    , m_preferences(preferences)
+    , m_folder(new FolderPicker(preferences.startFolder()))
+    , m_showsAgain(new QCheckBox(tr("Show this again &when the program starts"))) {
+    setWindowTitle(tr("Welcome to DiskSense64"));
     resize(560, 260);
 
-    QVBoxLayout* main = new QVBoxLayout(this);
+    auto* text = new QLabel(tr("Choose a directory to see what takes up its space. The scan only reads the files."));
+    text->setWordWrap(true);
+    auto* banner = new SafetyBanner();
+    banner->setWordWrap(true);
+    m_folder->setFolder(preferences.startFolder());
+    m_showsAgain->setChecked(preferences.showsWelcome());
+    auto* startButton = new QPushButton(tr("&Start"));
+    startButton->setDefault(true);
+    auto* cancelButton = new QPushButton(tr("Cancel"));
 
-    QLabel* title = new QLabel(tr("Configura tu primera experiencia"));
-    QFont f = title->font(); f.setPointSize(f.pointSize()+2); f.setBold(true); title->setFont(f);
-    main->addWidget(title);
+    auto* buttons = new QHBoxLayout();
+    buttons->addStretch();
+    buttons->addWidget(startButton);
+    buttons->addWidget(cancelButton);
+    auto* layout = new QVBoxLayout(this);
+    layout->addWidget(text);
+    layout->addWidget(m_folder);
+    layout->addWidget(banner);
+    layout->addWidget(m_showsAgain);
+    layout->addLayout(buttons);
 
-    QLabel* desc = new QLabel(tr("DiskSense64 analiza tu disco de forma segura. Por defecto, NUNCA borra archivos (Modo Seguro). Puedes cambiar preferencias más tarde en Ajustes."));
-    desc->setWordWrap(true);
-    main->addWidget(desc);
-
-    QFormLayout* form = new QFormLayout();
-    QWidget* pathWidget = new QWidget();
-    QHBoxLayout* pathLayout = new QHBoxLayout(pathWidget); pathLayout->setContentsMargins(0,0,0,0);
-    QPushButton* browse = new QPushButton(tr("Examinar..."));
-    pathLayout->addWidget(m_pathEdit, 1);
-    pathLayout->addWidget(browse);
-    QLabel* pathLabel = new QLabel(tr("&Carpeta inicial:"));
-    pathLabel->setBuddy(m_pathEdit);
-    form->addRow(pathLabel, pathWidget);
-    main->addLayout(form);
-
-    // Safety banner text (informativo)
-    bool delAllowed = safety::deletion_allowed();
-    QString safetyText = delAllowed
-        ? tr("Advertencia: el Modo Seguro está DESACTIVADO (variable DISKSENSE_ALLOW_DELETE=1). Evita acciones destructivas.")
-        : tr("Modo Seguro ACTIVO: la aplicación no realizará borrados permanentes.");
-    m_safetyLabel->setText(safetyText);
-    m_safetyLabel->setObjectName("safetyLabel");
-    main->addWidget(m_safetyLabel);
-
-    // Options
-    m_showOnStartupCheck->setChecked(true);
-    main->addWidget(m_showOnStartupCheck);
-
-    // Buttons
-    QHBoxLayout* btns = new QHBoxLayout();
-    btns->addStretch();
-    btns->addWidget(m_startButton);
-    btns->addWidget(m_cancelButton);
-    main->addLayout(btns);
-
-    connect(browse, &QPushButton::clicked, this, &WelcomeDialog::onBrowse);
-    connect(m_cancelButton, &QPushButton::clicked, this, &QDialog::reject);
-    connect(m_startButton, &QPushButton::clicked, this, &WelcomeDialog::onAccept);
-
-    loadSettings();
-
-    // Accessibility & keyboard
-    m_pathEdit->setAccessibleName(tr("Carpeta inicial"));
-    m_startButton->setDefault(true);
-    m_startButton->setAutoDefault(true);
-    setTabOrder(m_pathEdit, m_startButton);
-    setTabOrder(m_startButton, m_cancelButton);
+    connect(startButton, &QPushButton::clicked, this,
+            [this] { m_folder->withFolder([this](const QString& folder) { start(folder); }); });
+    connect(cancelButton, &QPushButton::clicked, this, &QDialog::reject);
+    // Also when the dialog is cancelled, because the box has been read all the same
+    connect(m_showsAgain, &QCheckBox::toggled, &preferences, &Preferences::setShowsWelcome);
 }
 
-WelcomeDialog::~WelcomeDialog() {}
-
-void WelcomeDialog::loadSettings() {
-    QSettings s;
-    QString defPath = s.value("ui/defaultPath", QDir::homePath()).toString();
-    m_pathEdit->setText(defPath);
-    bool show = s.value("onboarding/showOnStartup", true).toBool();
-    m_showOnStartupCheck->setChecked(show);
-}
-
-void WelcomeDialog::saveSettings() {
-    QSettings s;
-    s.setValue("ui/defaultPath", m_pathEdit->text());
-    s.setValue("onboarding/showOnStartup", m_showOnStartupCheck->isChecked());
-    // Marca el asistente como completado si el usuario decide no mostrarlo más
-    s.setValue("onboarding/completed", !m_showOnStartupCheck->isChecked());
-}
-
-void WelcomeDialog::onBrowse() {
-    QString dir = QFileDialog::getExistingDirectory(this, tr("Selecciona carpeta"), m_pathEdit->text());
-    if (!dir.isEmpty()) m_pathEdit->setText(dir);
-}
-
-void WelcomeDialog::onAccept() {
-    saveSettings();
-    emit startScanRequested(m_pathEdit->text());
+void WelcomeDialog::start(const QString& folder) {
+    m_preferences.setStartFolder(folder);
     accept();
+    emit startScanRequested(folder);
 }
+
+static QDialog* create(Services& services, WindowFrame& window, QWidget* parent) {
+    auto* dialog = new WelcomeDialog(services.preferences, parent);
+    QObject::connect(dialog, &WelcomeDialog::startScanRequested, parent,
+                     [&window](const QString& folder) { window.scan(folder); });
+    return dialog;
+}
+
+static const Registered<DialogEntry> registered({.name = "welcome", .menu = DialogEntry::Menu::None, .create = create});

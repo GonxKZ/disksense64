@@ -1,24 +1,112 @@
 #include <doctest/doctest.h>
 
+#include <QTabWidget>
+#include <QTest>
+
+#include "modules/frontend/widgets/folder_picker.h"
 #include "tests/gui/support/gui_support.h"
-#include "tests/support/test_support.h"
+
+using test_support::button;
+using test_support::Scene;
+
+TEST_CASE("Start Scan scans the folder that is written, without asking for another one") {
+    Scene scene;
+    for (int i = 0; i < 7; ++i)
+        test_support::writeFile(scene.files / std::to_string(i), std::string(1024, 'a'));
+    const QWidget& tab = scene.tab("duplicates");
+    test_support::writeFolder(tab, scene.files);
+
+    button(tab, "Start Scan")->click();
+    CHECK(scene.services.scan.state() == ScanService::State::Scanning);
+    test_support::waitForProgress(tab, "Finished");
+
+    CHECK(test_support::results(tab) == doctest::Contains("Finished: 7 files, 7.0 kB in " + scene.files.string()));
+}
+
+TEST_CASE("without a folder, Start Scan asks for one and writes it down") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    const QWidget& tab = scene.tab("duplicates");
+    test_support::writeFolder(tab, "");
+
+    test_support::answerFileDialog(scene.files);
+    button(tab, "Start Scan")->click();
+    test_support::waitForProgress(tab, "Finished");
+
+    CHECK(tab.findChild<FolderPicker*>()->folder().toStdString() == scene.files.string());
+}
+
+TEST_CASE("a scan that begins in the menu is shown here") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    auto* tabs = scene.window.findChild<QTabWidget*>();
+    tabs->setCurrentIndex(3);
+
+    test_support::answerFileDialog(scene.files);
+    test_support::menuEntry(scene.window, "Scan Directory...")->trigger();
+    test_support::waitForProgress(scene.tab("duplicates"), "Finished");
+
+    CHECK(tabs->currentWidget() == &scene.tab("duplicates"));
+    CHECK(test_support::results(scene.tab("duplicates")) == doctest::Contains("Finished: 1 file, 4 bytes in "));
+}
+
+TEST_CASE("a scan of another tab is not shown here") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+
+    REQUIRE(scene.services.scan.start({test_support::toQString(scene.files), "automation"}));
+    test_support::waitUntil([&] { return scene.services.scan.state() == ScanService::State::Idle; });
+
+    CHECK(test_support::results(scene.tab("duplicates")) == "");
+    CHECK(test_support::progress(scene.tab("duplicates")) == "Ready");
+}
+
+TEST_CASE("a cancelled scan says that it is cancelled, and another one can begin") {
+    Scene scene;
+    const auto slow = scene.folder.path() / "slow";
+    test_support::createSlowFolder(slow);
+    test_support::writeFile(scene.files / "one.bin", "mine");
+    const QWidget& tab = scene.tab("duplicates");
+    scene.window.scan(test_support::toQString(slow));
+    CHECK_FALSE(button(tab, "Start Scan")->isEnabled());
+
+    button(tab, "Cancel")->click();
+    test_support::waitForProgress(tab, "Cancelled");
+
+    CHECK(test_support::results(tab) == doctest::Contains("Cancelled: "));
+    CHECK(test_support::results(tab).find("Finished") == std::string::npos);
+    test_support::writeFolder(tab, scene.files);
+    button(tab, "Start Scan")->click();
+    test_support::waitForProgress(tab, "Finished");
+    CHECK(test_support::results(tab) == doctest::Contains("Finished: 1 file, "));
+}
+
+TEST_CASE("a folder that cannot be opened is not an empty folder") {
+    Scene scene;
+    const QWidget& tab = scene.tab("duplicates");
+
+    test_support::scanFolder(scene, scene.folder.path() / "missing");
+
+    CHECK(test_support::progress(tab) == "Failed");
+    CHECK(test_support::results(tab) == doctest::Contains("could not be scanned: No such file or directory"));
+}
 
 TEST_CASE("with two equal files, the search says that it is not finished and Apply Action is off") {
     test_support::setVariable("DISKSENSE_ALLOW_DELETE", "1");
-    test_support::TemporaryFolder folder;
-    test_support::writeFile(folder.path() / "one.bin", std::string(5000, 'a'));
-    test_support::writeFile(folder.path() / "two.bin", std::string(5000, 'a'));
-    const auto before = test_support::readTree(folder.path());
-    MainWindow window;
-    test_support::scanFolder(window, folder.path());
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", std::string(5000, 'a'));
+    test_support::writeFile(scene.files / "two.bin", std::string(5000, 'a'));
+    const auto before = test_support::readTree(scene.files);
+    const QWidget& tab = scene.tab("duplicates");
+    test_support::scanFolder(scene, scene.files);
 
-    test_support::button(window, "Find Duplicates")->click();
+    button(tab, "Find Duplicates")->click();
+    test_support::waitUntil([&] { return button(tab, "Find Duplicates")->isEnabled(); });
 
-    CHECK(test_support::results(window) == doctest::Contains("docs/guia/duplicados.md"));
-
-    QPushButton* apply = test_support::button(window, "Apply Action");
+    CHECK(test_support::results(tab) == doctest::Contains("docs/guia/duplicados.md"));
+    QPushButton* apply = button(tab, "Apply Action");
     REQUIRE_FALSE(apply->isEnabled());
     CHECK(apply->toolTip().toStdString() == doctest::Contains("docs/guia/duplicados.md"));
     apply->click();
-    CHECK(test_support::readTree(folder.path()) == before);
+    CHECK(test_support::readTree(scene.files) == before);
 }

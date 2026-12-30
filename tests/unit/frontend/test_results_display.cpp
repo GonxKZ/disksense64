@@ -1,92 +1,70 @@
-#include <QtTest/QTest>
-#include <QSignalSpy>
 #include <QPlainTextEdit>
-#include <QPushButton>
-#include <QProgressBar>
+#include <QtTest/QTest>
 
+#include "modules/frontend/widgets/progress_row.h"
 #include "modules/frontend/widgets/results_display.h"
-
-using modules::frontend::widgets::ResultsDisplay;
 
 class ResultsDisplayTest : public QObject {
     Q_OBJECT
 
 private slots:
-    void initializesWithIdleState();
-    void togglesProgressVisibility();
-    void appendsMessagesAndClears();
+    void beginsEmpty();
+    void showsTheMessagesInOrderUntilItIsCleared();
     void showsTheNamesOfTheFilesAsTheyAre();
-    void emitsCancelSignal();
+    void forgetsTheOldestLines();
 };
 
-void ResultsDisplayTest::initializesWithIdleState() {
-    ResultsDisplay widget;
-    auto* progress = widget.findChild<QProgressBar*>();
-    auto* cancel = widget.findChild<QPushButton*>();
-    auto* text = widget.findChild<QPlainTextEdit*>();
-
-    QVERIFY(progress);
-    QVERIFY(cancel);
-    QVERIFY(text);
-
-    QVERIFY(progress->isHidden());
-    QVERIFY(cancel->isHidden());
-    QVERIFY(text->toPlainText().isEmpty());
+static QStringList linesOf(const ResultsDisplay& display) {
+    return display.findChild<QPlainTextEdit*>()->toPlainText().split('\n');
 }
 
-void ResultsDisplayTest::togglesProgressVisibility() {
-    ResultsDisplay widget;
-    auto* progress = widget.findChild<QProgressBar*>();
-    auto* cancel = widget.findChild<QPushButton*>();
+void ResultsDisplayTest::beginsEmpty() {
+    const ResultsDisplay display;
 
-    widget.showProgress(true);
-    QVERIFY(!progress->isHidden());
-    QVERIFY(!cancel->isHidden());
-
-    widget.setProgressRange(10, 20);
-    widget.setProgress(15);
-    QCOMPARE(progress->minimum(), 10);
-    QCOMPARE(progress->maximum(), 20);
-    QCOMPARE(progress->value(), 15);
-
-    widget.showProgress(false);
-    QVERIFY(progress->isHidden());
-    QVERIFY(cancel->isHidden());
+    QCOMPARE(linesOf(display), QStringList{""});
+    QVERIFY(!display.progress()->isActive());
 }
 
-void ResultsDisplayTest::appendsMessagesAndClears() {
-    ResultsDisplay widget;
-    auto* text = widget.findChild<QPlainTextEdit*>();
+void ResultsDisplayTest::showsTheMessagesInOrderUntilItIsCleared() {
+    ResultsDisplay display;
 
-    widget.addMessage("Finished indexing");
-    QVERIFY(text->toPlainText().contains("Finished indexing"));
+    display.addMessage("first");
+    display.addMessages({"second", "third"});
+    display.addMessages({});
 
-    widget.clear();
-    QVERIFY(text->toPlainText().isEmpty());
+    const QStringList lines = linesOf(display);
+    QCOMPARE(lines.size(), 3);
+    QVERIFY(lines[0].endsWith("] first"));
+    QVERIFY(lines[1].endsWith("] second"));
+    QVERIFY(lines[2].endsWith("] third"));
+
+    display.clear();
+    QCOMPARE(linesOf(display), QStringList{""});
 }
 
 void ResultsDisplayTest::showsTheNamesOfTheFilesAsTheyAre() {
-    ResultsDisplay widget;
-    auto* text = widget.findChild<QPlainTextEdit*>();
+    ResultsDisplay display;
 
-    widget.addMessage("[FILE] <b>a</b><!--.tmp (3)");
-    widget.addMessage("[FILE] c\n[FILE] made-up.tmp (3)");
+    display.addMessage("[FILE] <h1>factura.tmp (3)");
+    display.addMessage("[FILE] c\n[FILE] made-up.tmp (3)");
 
-    const QStringList lines = text->toPlainText().split('\n');
+    const QStringList lines = linesOf(display);
     QCOMPARE(lines.size(), 2);
-    QVERIFY(lines[0].endsWith("[FILE] <b>a</b><!--.tmp (3)"));
+    QVERIFY(lines[0].endsWith("[FILE] <h1>factura.tmp (3)"));
     QVERIFY(lines[1].endsWith("[FILE] c?[FILE] made-up.tmp (3)"));
 }
 
-void ResultsDisplayTest::emitsCancelSignal() {
-    ResultsDisplay widget;
-    widget.showProgress(true);
-    auto* cancel = widget.findChild<QPushButton*>();
+void ResultsDisplayTest::forgetsTheOldestLines() {
+    ResultsDisplay display;
+    QStringList messages;
+    for (int i = 0; i < 25000; ++i)
+        messages << QString::number(i);
 
-    QSignalSpy spy(&widget, &ResultsDisplay::cancelRequested);
-    QMetaObject::invokeMethod(cancel, "click", Qt::DirectConnection);
+    display.addMessages(messages);
 
-    QCOMPARE(spy.count(), 1);
+    const QStringList lines = linesOf(display);
+    QCOMPARE(lines.size(), 10000);
+    QVERIFY(lines.last().endsWith("] 24999"));
 }
 
 QTEST_MAIN(ResultsDisplayTest)

@@ -1,19 +1,45 @@
-#include "tour_wizard.h"
-#include <QWizardPage>
+#include "dialogs/tour/tour_wizard.h"
+
 #include <QLabel>
 #include <QVBoxLayout>
+#include <QWizardPage>
 
-static QWizardPage* makePage(const QString& title, const QString& body) {
-    QWizardPage* p = new QWizardPage(); p->setTitle(title);
-    QVBoxLayout* l = new QVBoxLayout(p); QLabel* lab = new QLabel(body); lab->setWordWrap(true); l->addWidget(lab); return p;
+#include "window/registry.h"
+
+TourWizard::TourWizard(QWidget* parent)
+    : QWizard(parent) {
+    setWindowTitle(tr("Guided Tour"));
+    setOption(QWizard::NoBackButtonOnStartPage);
+    resize(640, 420);
+    addTextPage(tr("Welcome"),
+                tr("Scan Directory, in the toolbar, reads a directory and remembers the files that it finds there. The "
+                   "tabs show what they take up. What is grey does not work yet: keep the pointer over it to read "
+                   "why."));
+    addTextPage(tr("Deduplication"), tr("Here you follow the scans. If you check Live monitor changes, the window goes "
+                                        "on noting down the files that appear and disappear in that directory."));
+    addTextPage(tr("Residue Detection"), tr("Lists the temporary files, the logs and the empty directories inside the "
+                                            "one that you choose, with what they take up."));
+    addTextPage(tr("Visualization, Top N Files and Trends"),
+                tr("They draw what takes up the space, list the largest files and show how much a directory took up in "
+                   "each of its scans."));
+    addTextPage(tr("Disk Health and Remote Scan"),
+                tr("Disk Health shows what smartctl says about the disks. Remote Scan counts the files of a directory "
+                   "of another computer, and connects to it with ssh."));
 }
 
-TourWizard::TourWizard(QWidget* parent) : QWizard(parent) {
-    setWindowTitle(tr("Tour guiado")); resize(640, 420);
-    addPage(makePage(tr("Bienvenido"), tr("Este tour te muestra las áreas clave: Deduplicación, Residuo, Visualización y Seguridad. Todas las acciones son seguras por defecto gracias al Modo Seguro.")));
-    addPage(makePage(tr("Deduplicación"), tr("Encuentra archivos duplicados por tamaño, firma head/tail y hash completo. En Modo Seguro, las acciones son simuladas o movidas a Papelera.")));
-    addPage(makePage(tr("Residuo"), tr("Detecta archivos temporales/logs/dir vacíos. Aplica limpieza moviendo a Papelera o a Cuartentena con deshacer.")));
-    addPage(makePage(tr("Visualización"), tr("Treemap, Sunburst y gráficos por tipo/edad. Usa el filtro para ajustar el análisis.")));
-    addPage(makePage(tr("Seguridad"), tr("Integra YARA para escaneo de reglas. Opcionalmente, perfiles de borrado seguro conforme a NIST (Clear/Purge).")));
+void TourWizard::addTextPage(const QString& title, const QString& text) {
+    auto* page = new QWizardPage();
+    page->setTitle(title);
+    auto* label = new QLabel(text);
+    label->setWordWrap(true);
+    auto* layout = new QVBoxLayout(page);
+    layout->addWidget(label);
+    addPage(page);
 }
 
+static QString text() { return TourWizard::tr("Guided &Tour..."); }
+
+static QDialog* create(Services&, WindowFrame&, QWidget* parent) { return new TourWizard(parent); }
+
+static const Registered<DialogEntry>
+    registered({.name = "tour", .menu = DialogEntry::Menu::Help, .position = 10, .text = text, .create = create});

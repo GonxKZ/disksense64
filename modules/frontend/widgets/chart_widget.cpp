@@ -47,17 +47,7 @@ void ChartWidget::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    if (m_chart) {
-        renderChart(&painter);
-    } else {
-        painter.fillRect(rect(), Qt::lightGray);
-        painter.setPen(Qt::darkGray);
-        painter.drawText(rect(), Qt::AlignCenter,
-                         QStringLiteral("%1 Chart\n(Data would appear here)")
-                             .arg(m_chartType == ChartFactory::Pie   ? QStringLiteral("Pie")
-                                  : m_chartType == ChartFactory::Bar ? QStringLiteral("Bar")
-                                                                     : QStringLiteral("Line")));
-    }
+    renderChart(&painter);
 }
 
 void ChartWidget::mousePressEvent(QMouseEvent* event) {

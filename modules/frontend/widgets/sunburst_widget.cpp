@@ -1,33 +1,55 @@
 #include "modules/frontend/widgets/sunburst_widget.h"
 
 #include <QDir>
-#include <QDirIterator>
+#include <QFileInfo>
 #include <QPainter>
-#include <QPaintEvent>
 #include <QPainterPath>
-#include <QtMath>
 
 namespace modules::frontend::widgets {
+
+// How many rings there are, from the folder that has been chosen inwards
+static const int maxDepth = 4;
+
+static void addChildren(const QString& folder, SunburstNode& node, int depth, const std::function<bool()>& cancelled) {
+    if (depth > maxDepth)
+        return;
+
+    const QFileInfoList entries = QDir(folder).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo& entry : entries) {
+        if (cancelled())
+            return;
+        SunburstNode child;
+        child.name = entry.fileName();
+        if (entry.isDir())
+            addChildren(entry.absoluteFilePath(), child, depth + 1, cancelled);
+        else
+            child.size = entry.size();
+        node.size += child.size;
+        node.children.append(child);
+    }
+
+    if (node.size == 0)
+        node.size = node.children.size();
+}
+
+SunburstNode readSunburst(const QString& folder, const std::function<bool()>& cancelled) {
+    SunburstNode root;
+    root.name = QFileInfo(folder).fileName();
+    addChildren(folder, root, 0, cancelled);
+    return root;
+}
 
 SunburstWidget::SunburstWidget(QWidget* parent)
     : QWidget(parent) {
     setMinimumSize(400, 300);
 }
 
-void SunburstWidget::setRootDirectory(const QString& dir) {
-    m_root = Node();
-    m_root.name = QFileInfo(dir).fileName();
-    if (m_root.name.isEmpty()) {
-        m_root.name = dir;
-    }
-    buildTree(dir, m_root, 0, 4);
+void SunburstWidget::setRoot(const SunburstNode& root) {
+    m_root = root;
     update();
 }
 
-void SunburstWidget::clear() {
-    m_root = Node();
-    update();
-}
+void SunburstWidget::clear() { setRoot({}); }
 
 void SunburstWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
@@ -40,34 +62,10 @@ void SunburstWidget::paintEvent(QPaintEvent* event) {
     }
 
     QRectF bounds = rect().adjusted(20, 20, -20, -20);
-    drawRing(painter, bounds, m_root, 0, 4, 0.0, 360.0);
+    drawRing(painter, bounds, m_root, 0, 0.0, 360.0);
 }
 
-void SunburstWidget::buildTree(const QString& dir, Node& out, int depth, int maxDepth) {
-    if (depth > maxDepth) {
-        return;
-    }
-
-    QDir directory(dir);
-    const QFileInfoList entries = directory.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QFileInfo& entry : entries) {
-        Node child;
-        child.name = entry.fileName();
-        if (entry.isDir()) {
-            buildTree(entry.absoluteFilePath(), child, depth + 1, maxDepth);
-        } else {
-            child.size = entry.size();
-        }
-        out.children.append(child);
-        out.size += child.size;
-    }
-
-    if (out.size == 0 && !out.children.isEmpty()) {
-        out.size = out.children.size();
-    }
-}
-
-void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node& node, int depth, int maxDepth,
+void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const SunburstNode& node, int depth,
                               double startAngle, double spanAngle) {
     if (depth > maxDepth || node.children.isEmpty()) {
         return;
@@ -78,7 +76,7 @@ void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node&
     QPointF center = rect.center();
 
     double currentAngle = startAngle;
-    for (const Node& child : node.children) {
+    for (const SunburstNode& child : node.children) {
         if (child.size == 0 || node.size == 0) {
             continue;
         }
@@ -98,7 +96,7 @@ void SunburstWidget::drawRing(QPainter& painter, const QRectF& rect, const Node&
 
         if (!child.children.isEmpty()) {
             QRectF innerRect(center.x() - radiusInner, center.y() - radiusInner, radiusInner * 2, radiusInner * 2);
-            drawRing(painter, innerRect, child, depth + 1, maxDepth, currentAngle, angle);
+            drawRing(painter, innerRect, child, depth + 1, currentAngle, angle);
         }
 
         currentAngle += angle;

@@ -2,37 +2,28 @@
 #define WELCOME_WELCOME_DIALOG_H
 
 #include <QDialog>
-#include <QVBoxLayout>
-#include <QFormLayout>
-#include <QLineEdit>
-#include <QLabel>
-#include <QCheckBox>
-#include <QPushButton>
-#include <QSettings>
 
+#include "modules/frontend/widgets/folder_picker.h"
+
+class Preferences;
+class QCheckBox;
+
+// The first thing that a new person sees. It offers to scan a folder.
 class WelcomeDialog : public QDialog {
     Q_OBJECT
+
 public:
-    explicit WelcomeDialog(QWidget* parent=nullptr);
-    ~WelcomeDialog() override;
+    explicit WelcomeDialog(Preferences& preferences, QWidget* parent = nullptr);
 
 signals:
-    void startScanRequested(const QString& path);
-
-private slots:
-    void onBrowse();
-    void onAccept();
+    void startScanRequested(const QString& folder);
 
 private:
-    void loadSettings();
-    void saveSettings();
+    void start(const QString& folder);
 
-    QLineEdit* m_pathEdit;
-    QCheckBox* m_showOnStartupCheck;
-    QLabel* m_safetyLabel;
-    QPushButton* m_startButton;
-    QPushButton* m_cancelButton;
+    Preferences& m_preferences;
+    FolderPicker* m_folder;
+    QCheckBox* m_showsAgain;
 };
 
 #endif // WELCOME_WELCOME_DIALOG_H
-

@@ -1,1 +1,1 @@
-disksense_add_window_folder(SOURCES welcome_dialog.cpp LIBRARIES core_safety)
+disksense_add_window_folder(SOURCES welcome_dialog.cpp LIBRARIES gui_services gui_window modules_frontend)

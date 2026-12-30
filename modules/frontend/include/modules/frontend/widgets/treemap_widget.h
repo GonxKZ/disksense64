@@ -2,9 +2,7 @@
 #define MODULES_FRONTEND_WIDGETS_TREEMAP_WIDGET_H
 
 #include <QWidget>
-#include <QFileInfo>
 #include <memory>
-#include <cstdint>
 
 #include "core/gfx/treemap.h"
 
@@ -16,11 +14,7 @@ class QPainter;
 namespace modules::frontend::widgets {
 
 /**
- * Interactive treemap viewer used across the GUI.
- *
- * The widget still depends directly on legacy `core::gfx` nodes. As part of the
- * migration we keep the API surface identical while giving the module a stable
- * include path.
+ * The files as rectangles: the more a file takes up, the larger its rectangle is.
  */
 class TreemapWidget : public QWidget {
     Q_OBJECT
@@ -53,7 +47,6 @@ private:
     TreemapNode* hitTest(const TreemapNode* node, const QPoint& pos) const;
     void updateZoomAndPan();
     QRectF nodeRectToWidgetRect(const Rect& nodeRect) const;
-    QString formatFileSize(std::uint64_t size) const;
 };
 
 } // namespace modules::frontend::widgets
