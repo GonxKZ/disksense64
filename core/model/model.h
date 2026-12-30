@@ -37,7 +37,7 @@ struct FileAttributes {
 
 // Timestamps structure
 struct FileTimestamps {
-    uint64_t creationTime;     // FILETIME as 100-nanosecond intervals since January 1, 1601 UTC
+    uint64_t creationTime;     // FILETIME as 100-nanosecond intervals since January 1, 1601 UTC (0 if it is not known)
     uint64_t lastWriteTime;    // FILETIME as 100-nanosecond intervals
     uint64_t lastAccessTime;   // FILETIME as 100-nanosecond intervals
     uint64_t changeTime;       // FILETIME as 100-nanosecond intervals
@@ -47,17 +47,23 @@ struct FileTimestamps {
 
 // File entry structure
 struct FileEntry {
+    // Both numbers together identify a file while its disk is mounted: st_dev and st_ino in Linux, and the serial
+    // number of the volume and the index of the file in Windows. The hard links of a file have the same ones.
     VolumeId volumeId;
     FileId fileId;
     PathId pathId;
     std::string fullPath;
     uint64_t sizeLogical;      // Actual file size in bytes
-    uint64_t sizeOnDisk;       // Size on disk (cluster-aligned)
+    uint64_t sizeOnDisk;       // What the file takes up on the disk, which is less if it is sparse or compressed
     FileAttributes attributes;
     FileTimestamps timestamps;
 
-    // Signatures
-    std::optional<std::vector<uint8_t>> headTail16;  // 16KB head + 16KB tail hash
+    // Signatures, if somebody asked for them. An empty file has none, and neither do the ones of the programs, such as
+    // the index: see Scanner::scanVolume()
+
+    // Hash of the size, the first 16 KiB and the last 16 KiB. Two files with different ones are different, but two
+    // files with the same one can differ in the middle
+    std::optional<std::vector<uint8_t>> headTail16;
     std::optional<std::vector<uint8_t>> contentHash; // Hash of the whole file
     std::optional<std::vector<uint8_t>> perceptualHash; // Image/audio perceptual hash
 

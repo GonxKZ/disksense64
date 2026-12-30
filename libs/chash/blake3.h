@@ -1,37 +1,25 @@
 #ifndef LIBS_CHASH_BLAKE3_H
 #define LIBS_CHASH_BLAKE3_H
 
-#include <stdint.h>
-#include <stddef.h>
+// The hash that tells if two files have the same content. The work is done by the official BLAKE3, which also defines
+// BLAKE3_OUT_LEN and BLAKE3_KEY_LEN.
 
-#define BLAKE3_KEY_LEN 32
-#define BLAKE3_OUT_LEN 32
-#define BLAKE3_BLOCK_LEN 64
-#define BLAKE3_CHUNK_LEN 1024
+#include <stddef.h>
+#include <stdint.h>
+
+#include "third_party/blake3/blake3.h"
 
 // Ensure proper C linkage
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// BLAKE3 state structure
-typedef struct {
-    uint32_t chaining[8];
-    uint32_t iv[4];
-    uint64_t count;
-    uint8_t buf[BLAKE3_BLOCK_LEN];
-    size_t buf_len;
-    uint8_t flags;
-} BLAKE3_HASH_STATE;
+typedef blake3_hasher BLAKE3_HASH_STATE;
 
-// Keyed hashing
-typedef struct {
-    uint32_t key[8];
-} blake3_keyed_hasher;
-
-// Public API
 void blake3_hash_init(BLAKE3_HASH_STATE* state);
 void blake3_hash_update(BLAKE3_HASH_STATE* state, const void* input, size_t input_len);
+
+// The first BLAKE3_OUT_LEN bytes are the hash. BLAKE3 can give as many as it is asked for.
 void blake3_hash_finalize(const BLAKE3_HASH_STATE* state, uint8_t* out, size_t out_len);
 
 // Keyed hashing

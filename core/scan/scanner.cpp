@@ -1,310 +1,334 @@
 #include "scanner.h"
-#include <iostream>
 #include <algorithm>
 #include <filesystem>
-#include <chrono>
-#include "libs/chash/sha256.h"
+#include <iostream>
+#include <set>
+#include <unordered_set>
+#include "core/scan/open_folder.h"
 #include "libs/chash/blake3.h"
+#include "libs/utils/file_handle.h"
 #include "libs/utils/utils.h"
+#include "platform/util/paths.h"
 #ifdef _WIN32
 #include "win_mft.h"
 #endif
-#include <sys/stat.h>
 
-Scanner::Scanner()
-    : m_cancelled(false), m_scanning(false) {
-}
+namespace fs = std::filesystem;
 
-Scanner::~Scanner() {
-    cancel();
-}
+namespace {
 
-void Scanner::scanVolume(const std::string& volumePath,
-                        const ScanOptions& options,
-                        std::function<void(const ScanEvent&)> callback) {
-    if (m_scanning.exchange(true)) {
-        return; // Already scanning
-    }
-
-    m_cancelled = false;
-
-    // Windows fast path: MFT enumerator when requested
+// The paths are UTF-8 in every system, and Windows does not expect it
 #ifdef _WIN32
-    if (options.useMftReader) {
-        if (!winfs::enumerate_mft(volumePath, callback)) {
-            // fallback to recursive
-            scanDirectory(volumePath, options, callback);
-        }
-    } else {
-        scanDirectory(volumePath, options, callback);
-    }
+fs::path toPath(const std::string& text) { return StringUtils::to_wide_string(text); }
+std::string toText(const fs::path& path) { return StringUtils::to_utf8_string(path.wstring()); }
 #else
-    scanDirectory(volumePath, options, callback);
+fs::path toPath(const std::string& text) { return text; }
+std::string toText(const fs::path& path) { return path.string(); }
 #endif
 
-    m_scanning = false;
+// Which files a scan wants, out of the ones that it finds
+class Filter {
+public:
+    Filter(const std::string& root, const ScanOptions& options)
+        : m_options(options)
+        , m_included(extensions(options.includeExtensions))
+        , m_excluded(extensions(options.excludeExtensions)) {
+        const fs::path base = wholePath(root);
+        for (const auto& path : options.excludePaths) {
+            const fs::path inside = wholePath(path).lexically_relative(base);
+            if (!inside.empty() && inside != "." && *inside.begin() != "..")
+                m_paths.insert(key(FileUtils::join_paths(root, toText(inside))));
+        }
+    }
+
+    // Compares the whole path, so without /data/old there is still /data/older. What is inside an excluded folder does
+    // not have to be compared, because nobody enters there.
+    bool excludes(const std::string& path) const { return !m_paths.empty() && m_paths.contains(key(path)); }
+
+    bool accepts(const std::string& name, uint64_t size) const {
+        if (size < m_options.minFileSize || (m_options.maxFileSize > 0 && size > m_options.maxFileSize))
+            return false;
+        if (m_included.empty() && m_excluded.empty())
+            return true;
+        const std::string extension = StringUtils::to_lower(FileUtils::get_file_extension(name));
+        return (m_included.empty() || contains(m_included, extension)) && !contains(m_excluded, extension);
+    }
+
+private:
+    using Texts = std::unordered_set<std::string>;
+
+    static fs::path wholePath(const std::string& path) {
+        std::error_code ignored; // an empty path has no whole one, and it is not inside of any folder
+        const fs::path whole = fs::absolute(toPath(path), ignored).lexically_normal();
+        return whole.has_filename() ? whole : whole.parent_path(); // without the separator of the end
+    }
+
+    // Two paths are the same if this is
+    static std::string key(const std::string& path) {
+#ifdef _WIN32
+        return StringUtils::to_lower(FileUtils::to_platform_path(path));
+#else
+        return path;
+#endif
+    }
+
+    // With a dot, and in small letters
+    static Texts extensions(const std::vector<std::string>& list) {
+        Texts result;
+        for (const auto& extension : list) {
+            const bool isWhole = extension.empty() || extension == "*" || extension.front() == '.';
+            result.insert(StringUtils::to_lower(isWhole ? extension : '.' + extension));
+        }
+        return result;
+    }
+
+    static bool contains(const Texts& list, const std::string& extension) {
+        return list.contains("*") || list.contains(extension);
+    }
+
+    const ScanOptions& m_options;
+    Texts m_included;
+    Texts m_excluded;
+    Texts m_paths;
+};
+
+using Identity = std::pair<VolumeId, FileId>;
+
+// The folder where the programs keep the index and the files in it, or nothing if there is no such folder.
+//
+// The scan counts these files but does not open them, not even by another name. SQLite locks the index while a program
+// writes in it, and in Linux a program loses its locks on a file when any of its threads closes that file. Then another
+// program could write at the same time:
+// https://www.sqlite.org/howtocorrupt.html#_posix_advisory_locks_canceled_by_a_separate_thread_doing_close_
+std::set<Identity> findIndex(const std::string& path) {
+    std::set<Identity> found;
+    OpenFolder folder(true);
+    std::error_code error = folder.open(path, true);
+    if (error)
+        return found;
+    found.insert(folder.identity());
+    std::string name;
+    while (folder.next(name, error)) {
+        OpenFolder::Kind kind;
+        FileEntry entry;
+        if (!folder.describe(kind, entry) && kind == OpenFolder::Kind::File)
+            found.insert({entry.volumeId, entry.fileId});
+    }
+    return found;
 }
 
-void Scanner::cancel() {
-    m_cancelled = true;
-}
+// One scan, from the beginning to the end
+class Walk {
+public:
+    Walk(const std::string& root, const ScanOptions& options, const std::function<void(const ScanEvent&)>& callback,
+         const std::atomic<bool>& cancelled)
+        : m_root(root)
+        , m_options(options)
+        , m_filter(root, options)
+        , m_callback(callback)
+        , m_cancelled(cancelled) {}
 
-bool Scanner::isScanning() const {
-    return m_scanning;
-}
+    ScanReport run() {
+#ifdef _WIN32
+        // Without administrator rights it cannot, and then it goes folder by folder
+        if (m_options.useMftReader && !isStopped() &&
+            winfs::enumerate_mft(m_root, [this](const ScanEvent& event) { give(event); }))
+            return std::move(m_report);
+#endif
+        m_pending.push_back(m_root);
+        while (!m_pending.empty() && !isStopped()) {
+            const std::string path = std::move(m_pending.back());
+            m_pending.pop_back();
+            readFolder(path);
+        }
+        return std::move(m_report);
+    }
 
-void Scanner::scanDirectory(const std::string& path,
-                           const ScanOptions& options,
-                           std::function<void(const ScanEvent&)> callback) {
-    if (m_cancelled) return;
+private:
+    bool isStopped() {
+        if (m_cancelled)
+            m_report.state = ScanReport::State::Cancelled;
+        return m_report.state == ScanReport::State::Cancelled;
+    }
 
-    try {
-        // Check if path exists and is accessible
-        if (!std::filesystem::exists(path)) {
+    void give(const ScanEvent& event) {
+        if (isStopped())
+            return;
+        m_callback(event);
+        ++m_report.files;
+        m_report.bytes += event.fileEntry.sizeLogical;
+    }
+
+    void addUnread(const std::string& path, const std::error_code& reason) {
+        // Somebody has deleted it since its folder was read, so nothing is missing
+        if (reason == std::errc::no_such_file_or_directory && path != m_root)
+            return;
+        m_report.unread.push_back({path, reason});
+        if (m_report.state == ScanReport::State::Completed)
+            m_report.state = ScanReport::State::Incomplete;
+        // The programs do not show the report yet
+        std::cerr << "Warning: Could not read " << StringUtils::printable(path + ": " + reason.message()) << std::endl;
+    }
+
+    void readFolder(const std::string& path) {
+        const bool isRoot = path == m_root;
+        OpenFolder folder(m_options.followReparsePoints);
+        std::error_code error = folder.open(path, isRoot);
+        if (error)
+            return addUnread(path, error);
+        if (folder.isVirtual()) {
+            if (isRoot)
+                addUnread(path, std::make_error_code(std::errc::not_supported));
+            else
+                m_report.notEntered.push_back(path);
             return;
         }
+        const Identity identity = folder.identity();
+        if (isRoot)
+            m_volume = identity.first;
+        // Only a link can lead twice to the same folder
+        if (m_options.followReparsePoints && !m_entered.insert(identity).second)
+            return;
+        if (m_index.empty()) // the first scan of all creates it while it goes on
+            m_index = findIndex(m_indexFolder);
+        m_isIndexFolder = m_index.contains(identity);
 
-        // Iterate through directory entries
-        for (const auto& entry : std::filesystem::directory_iterator(path)) {
-            if (m_cancelled) break;
-
-            // Skip . and ..
-            if (entry.path().filename() == "." || entry.path().filename() == "..") {
-                continue;
-            }
-
-            std::string full_path = entry.path().string();
-
-            // Check if path should be excluded
-            if (isExcludedPath(full_path, options)) {
-                continue;
-            }
-
-            if (entry.is_directory()) {
-                // Recursively scan subdirectory
-                scanDirectory(full_path, options, callback);
-            } else if (entry.is_regular_file()) {
-                // Process file
-                uint64_t file_size = entry.file_size();
-                processFile(full_path, file_size, options, callback);
-            }
+        std::string name;
+        while (folder.next(name, error)) {
+            if (isStopped())
+                return;
+            readItem(folder, name, FileUtils::join_paths(path, name));
         }
-    } catch (const std::exception& e) {
-        // Silently ignore inaccessible directories
-        std::cerr << "Warning: Could not access directory " << StringUtils::printable(path + ": " + e.what())
-                  << std::endl;
-    }
-}
-
-void Scanner::processFile(const std::string& path,
-                         uint64_t fileSize,
-                         const ScanOptions& options,
-                         std::function<void(const ScanEvent&)> callback) {
-    // Apply size filters
-    if (options.minFileSize > 0 && fileSize < options.minFileSize) {
-        return;
+        if (error)
+            addUnread(path, error);
     }
 
-    if (options.maxFileSize > 0 && fileSize > options.maxFileSize) {
-        return;
+    void readItem(const OpenFolder& folder, const std::string& name, const std::string& path) {
+        if (m_filter.excludes(path))
+            return;
+        OpenFolder::Kind kind;
+        FileEntry entry;
+        if (const std::error_code error = folder.describe(kind, entry))
+            return addUnread(path, error);
+
+        if (kind == OpenFolder::Kind::Folder) {
+            const bool canEnter = m_options.crossFileSystems || entry.volumeId == m_volume;
+            (canEnter ? m_pending : m_report.notEntered).push_back(path);
+        } else if (kind == OpenFolder::Kind::File && m_filter.accepts(name, entry.sizeLogical)) {
+            if (const std::error_code error = addHashes(folder, entry)) {
+                if (!isStopped())
+                    addUnread(path, error);
+                return;
+            }
+            entry.fullPath = path;
+            entry.pathId = std::hash<std::string>{}(path);
+            give(ScanEvent(ScanEventType::FileAdded, std::move(entry)));
+        }
     }
 
-    // Apply extension filters
-    if (!matchesExtension(path, options)) {
-        return;
+    bool isIndex(const FileEntry& file) const {
+        return m_isIndexFolder || m_index.contains({file.volumeId, file.fileId});
     }
 
-    FileEntry entry;
-    file_info_t info;
+    std::error_code addHashes(const OpenFolder& folder, FileEntry& entry) {
+        const uint64_t size = entry.sizeLogical;
+        std::error_code error;
+        if (size == 0 || (!m_options.computeHeadTail && !m_options.computeFullHash) || isIndex(entry))
+            return error;
+        const FileHandle file = folder.openFile(error);
 
-    if (!FileUtils::get_file_info(path, info)) {
-        return;
+        if (!error && m_options.computeHeadTail) {
+            BLAKE3_HASH_STATE hash;
+            blake3_hash_init(&hash);
+            blake3_hash_update(&hash, &size, sizeof(size));
+            // The tail begins after the head, so a small file goes whole and nothing is read twice
+            const uint64_t head = std::min(size, HASHED_END);
+            const uint64_t tail = std::min(size - head, HASHED_END);
+            error = addToHash(hash, file, 0, head);
+            if (!error)
+                error = addToHash(hash, file, size - tail, tail);
+            entry.headTail16 = finish(hash);
+        }
+        if (!error && m_options.computeFullHash) {
+            BLAKE3_HASH_STATE hash;
+            blake3_hash_init(&hash);
+            error = addToHash(hash, file, 0, size);
+            entry.contentHash = finish(hash);
+        }
+        return error;
     }
 
-    // File identification
-    entry.volumeId = 1; // Simplified for cross-platform
-    entry.fileId = info.last_access_time; // Placeholder
-    entry.pathId = std::hash<std::string>{}(path);
-    entry.fullPath = path;
-
-    // File size
-    entry.sizeLogical = info.size;
-    entry.sizeOnDisk = (info.size + 4095) & ~4095; // Assume 4KB clusters
-
-    // File attributes
-#ifdef _WIN32
-    entry.attributes.readOnly = (info.attributes & FILE_ATTRIBUTE_READONLY) != 0;
-    entry.attributes.hidden = (info.attributes & FILE_ATTRIBUTE_HIDDEN) != 0;
-    entry.attributes.system = (info.attributes & FILE_ATTRIBUTE_SYSTEM) != 0;
-    entry.attributes.directory = (info.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-    entry.attributes.archive = (info.attributes & FILE_ATTRIBUTE_ARCHIVE) != 0;
-    entry.attributes.temporary = (info.attributes & FILE_ATTRIBUTE_TEMPORARY) != 0;
-    entry.attributes.sparse = (info.attributes & FILE_ATTRIBUTE_SPARSE_FILE) != 0;
-    entry.attributes.reparsePoint = (info.attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
-    entry.attributes.compressed = (info.attributes & FILE_ATTRIBUTE_COMPRESSED) != 0;
-    entry.attributes.encrypted = (info.attributes & FILE_ATTRIBUTE_ENCRYPTED) != 0;
-    entry.attributes.offline = (info.attributes & FILE_ATTRIBUTE_OFFLINE) != 0;
-    entry.attributes.notContentIndexed = (info.attributes & FILE_ATTRIBUTE_NOT_CONTENT_INDEXED) != 0;
-    entry.attributes.virtualFile = (info.attributes & FILE_ATTRIBUTE_VIRTUAL) != 0;
-#else
-    entry.attributes.readOnly = (info.permissions & S_IWUSR) == 0;
-    entry.attributes.hidden = info.name[0] == '.';
-    entry.attributes.system = false;
-    entry.attributes.directory = S_ISDIR(info.permissions);
-    entry.attributes.archive = false;
-    entry.attributes.temporary = false;
-    entry.attributes.sparse = false;
-    entry.attributes.reparsePoint = false;
-    entry.attributes.compressed = false;
-    entry.attributes.encrypted = false;
-    entry.attributes.offline = false;
-    entry.attributes.notContentIndexed = false;
-    entry.attributes.virtualFile = false;
-#endif
-
-    // Timestamps
-    entry.timestamps.creationTime = info.creation_time;
-    entry.timestamps.lastWriteTime = info.last_modified_time;
-    entry.timestamps.lastAccessTime = info.last_access_time;
-    entry.timestamps.changeTime = info.last_modified_time;
-
-    // Compute signatures if requested
-    if (options.computeHeadTail && fileSize > 0) {
-        entry.headTail16 = computeHeadTailSignature(path);
-    }
-
-    if (options.computeFullHash && fileSize > 0) {
-        entry.contentHash = computeFullHash(path);
-    }
-
-    // Extract file ID
-    entry.fileId = extractFileId(path);
-
-    // Create scan event
-    ScanEvent event(ScanEventType::FileAdded, entry);
-    callback(event);
-}
-
-std::vector<uint8_t> Scanner::computeHeadTailSignature(const std::string& path) {
-    file_handle_t hFile = FileUtils::open_file(path, true);
-    if (!FileUtils::is_valid_handle(hFile)) {
+    std::error_code addToHash(BLAKE3_HASH_STATE& hash, const FileHandle& file, uint64_t offset, uint64_t size) {
+        m_buffer.resize(128 * 1024);
+        while (size > 0) {
+            if (isStopped())
+                return std::make_error_code(std::errc::operation_canceled);
+            const size_t wanted = std::min<uint64_t>(size, m_buffer.size());
+            std::error_code error;
+            const size_t count = FileUtils::read_at(file.get(), m_buffer.data(), wanted, offset, error);
+            if (error)
+                return error;
+            if (count < wanted) // it was longer a moment ago, so somebody is writing in it
+                return std::make_error_code(std::errc::device_or_resource_busy);
+            blake3_hash_update(&hash, m_buffer.data(), count);
+            offset += count;
+            size -= count;
+        }
         return {};
     }
 
-    uint64_t fileSize = FileUtils::get_file_size(hFile);
-    if (fileSize == 0) {
-        FileUtils::close_file(hFile);
-        return {};
+    static std::vector<uint8_t> finish(const BLAKE3_HASH_STATE& hash) {
+        std::vector<uint8_t> result(BLAKE3_OUT_LEN);
+        blake3_hash_finalize(&hash, result.data(), result.size());
+        return result;
     }
 
-    const size_t chunkSize = 16 * 1024; // 16KB
-    std::vector<uint8_t> buffer(chunkSize * 2); // Head + Tail
-    std::vector<uint8_t> headTailData;
+    static constexpr uint64_t HASHED_END = 16 * 1024;
 
-    // Read head
-    if (FileUtils::read_file_data(hFile, buffer.data(), chunkSize)) {
-        headTailData.insert(headTailData.end(), buffer.begin(), buffer.begin() + chunkSize);
+    const std::string& m_root;
+    const ScanOptions& m_options;
+    const Filter m_filter;
+    const std::function<void(const ScanEvent&)>& m_callback;
+    const std::atomic<bool>& m_cancelled;
+
+    ScanReport m_report;
+    std::vector<std::string> m_pending; // The folders that it has seen and has not read
+    std::set<Identity> m_entered;
+    VolumeId m_volume = 0;
+    const std::string m_indexFolder = toText(platform::data_folder());
+    std::set<Identity> m_index;
+    bool m_isIndexFolder = false; // the one that it is reading
+    std::vector<uint8_t> m_buffer;
+};
+
+} // namespace
+
+Scanner::Scanner()
+    : m_cancelled(false)
+    , m_scanning(false) {}
+
+Scanner::~Scanner() { cancel(); }
+
+ScanReport Scanner::scanVolume(const std::string& volumePath, const ScanOptions& options,
+                               std::function<void(const ScanEvent&)> callback) {
+    if (m_scanning.exchange(true)) {
+        ScanReport busy;
+        busy.state = ScanReport::State::Incomplete;
+        busy.unread.push_back({volumePath, std::make_error_code(std::errc::device_or_resource_busy)});
+        return busy;
     }
 
-    // If file is larger than 32KB, read tail
-    if (fileSize > chunkSize * 2) {
-        if (FileUtils::read_file_data(hFile, buffer.data(), chunkSize, fileSize - chunkSize)) {
-            headTailData.insert(headTailData.end(), buffer.begin(), buffer.begin() + chunkSize);
+    // Also when the callback throws
+    struct End {
+        Scanner& scanner;
+        ~End() {
+            scanner.m_cancelled = false;
+            scanner.m_scanning = false;
         }
-    }
-
-    // Compute hash of head+tail data
-    BLAKE3_HASH_STATE blake3;
-    blake3_hash_init(&blake3);
-    blake3_hash_update(&blake3, headTailData.data(), headTailData.size());
-
-    std::vector<uint8_t> hash(BLAKE3_OUT_LEN);
-    blake3_hash_finalize(&blake3, hash.data(), BLAKE3_OUT_LEN);
-
-    FileUtils::close_file(hFile);
-
-    return hash;
+    } const end{*this};
+    return Walk(volumePath, options, callback, m_cancelled).run();
 }
 
-std::vector<uint8_t> Scanner::computeFullHash(const std::string& path) {
-    file_handle_t hFile = FileUtils::open_file(path, true);
-    if (!FileUtils::is_valid_handle(hFile)) {
-        return {};
-    }
+void Scanner::cancel() { m_cancelled = true; }
 
-    BLAKE3_HASH_STATE blake3;
-    blake3_hash_init(&blake3);
-
-    const size_t bufferSize = 64 * 1024; // 64KB buffer
-    std::vector<uint8_t> buffer(bufferSize);
-
-    uint64_t offset = 0;
-    while (FileUtils::read_file_data(hFile, buffer.data(), bufferSize, offset)) {
-        if (m_cancelled) {
-            FileUtils::close_file(hFile);
-            return {};
-        }
-        blake3_hash_update(&blake3, buffer.data(), bufferSize);
-        offset += bufferSize;
-    }
-
-    FileUtils::close_file(hFile);
-
-    std::vector<uint8_t> hash(BLAKE3_OUT_LEN);
-    blake3_hash_finalize(&blake3, hash.data(), BLAKE3_OUT_LEN);
-
-    return hash;
-}
-
-FileId Scanner::extractFileId(const std::string& path) {
-    file_info_t info;
-    if (FileUtils::get_file_info(path, info)) {
-#ifdef _WIN32
-        return info.last_access_time; // Placeholder
-#else
-        // On Linux, combine inode and device ID for a more unique identifier
-        struct stat st;
-        if (stat(path.c_str(), &st) == 0) {
-            // Combine device ID and inode number to create a unique file ID
-            return (static_cast<FileId>(st.st_dev) << 32) | (st.st_ino & 0xFFFFFFFF);
-        }
-#endif
-    }
-    // Fallback: use a hash of the path
-    return std::hash<std::string>{}(path);
-}
-
-bool Scanner::isExcludedPath(const std::string& path, const ScanOptions& options) {
-    for (const auto& excludePath : options.excludePaths) {
-        if (path.find(excludePath) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool Scanner::matchesExtension(const std::string& path, const ScanOptions& options) {
-    if (options.includeExtensions.empty()) {
-        return true; // Include all extensions
-    }
-
-    // Get file extension
-    size_t dotPos = path.find_last_of('.');
-    if (dotPos == std::string::npos) {
-        return false; // No extension
-    }
-
-    std::string extension = path.substr(dotPos);
-    std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-
-    // Check include list
-    for (const auto& includeExt : options.includeExtensions) {
-        std::string lowerInclude = includeExt;
-        std::transform(lowerInclude.begin(), lowerInclude.end(), lowerInclude.begin(), ::tolower);
-        if (extension == lowerInclude) {
-            return true;
-        }
-    }
-
-    return false;
-}
+bool Scanner::isScanning() const { return m_scanning; }
