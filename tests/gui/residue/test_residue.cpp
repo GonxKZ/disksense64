@@ -5,7 +5,7 @@
 #include <QLineEdit>
 #include <QSpinBox>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 namespace fs = std::filesystem;
 using test_support::button;
@@ -81,4 +81,18 @@ TEST_CASE("with very many files it lists the largest ones and says how many are 
     CHECK(std::count(found.begin(), found.end(), '\n') == 1000);
     CHECK(found == doctest::Contains("largest.tmp (4.9 kB)"));
     CHECK(found == doctest::Contains("And 201 more"));
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto useIt = [](Scene& scene, QWidget& tab) {
+        test_support::writeFile(scene.files / "old.log", "mine");
+        test_support::writeFolder(tab, scene.files);
+        button(tab, "Analyze")->click();
+        test_support::waitUntil([&] { return button(tab, "Analyze")->isEnabled(); });
+    };
+    const auto report = test_support::checkTab(
+        "residue", useIt, {.readLater = {"Extensions:", "Older than (days):", "Remove Empty Directories"}});
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 9);
 }

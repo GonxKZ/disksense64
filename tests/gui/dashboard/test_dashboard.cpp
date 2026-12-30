@@ -2,10 +2,11 @@
 
 #include <QGroupBox>
 #include <QLabel>
+#include <QSysInfo>
 #include <QTableWidget>
 
 #include "tabs/dashboard/system_info.h"
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::Scene;
 
@@ -98,4 +99,16 @@ TEST_CASE("the memory that Linux gives back when it is asked for counts as free"
     CHECK(info.total == 16270820ULL * 1024);
     CHECK(info.available == 9000000ULL * 1024);
     CHECK(readMemoryInfo("").total == 0);
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto report = test_support::checkTab("dashboard",
+                                               [](Scene& scene, QWidget&) {
+                                                   test_support::writeFile(scene.files / "one.bin", "mine");
+                                                   test_support::scanFolder(scene, scene.files);
+                                               },
+                                               {.data = {QSysInfo::prettyProductName(), processorName()}});
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 4);
 }

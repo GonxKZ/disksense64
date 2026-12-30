@@ -1,6 +1,6 @@
 #include <doctest/doctest.h>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::Scene;
 
@@ -65,4 +65,11 @@ TEST_CASE("a program that never ends can be cancelled, also by closing the windo
     test_support::waitForProgress(tab, "Cancelled");
 
     test_support::button(tab, "Scan Disks (SMART)")->click();
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto report = test_support::checkTab("health");
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 2);
 }

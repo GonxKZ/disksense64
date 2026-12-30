@@ -4,7 +4,7 @@
 #include <QTest>
 
 #include "modules/frontend/widgets/folder_picker.h"
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::button;
 using test_support::Scene;
@@ -109,4 +109,18 @@ TEST_CASE("with two equal files, the search says that it is not finished and App
     CHECK(apply->toolTip().toStdString() == doctest::Contains("docs/guia/duplicados.md"));
     apply->click();
     CHECK(test_support::readTree(scene.files) == before);
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto useIt = [](Scene& scene, QWidget& tab) {
+        test_support::writeFile(scene.files / "one.bin", "mine");
+        test_support::scanFolder(scene, scene.files);
+        button(tab, "Find Duplicates")->click();
+        test_support::waitUntil([&] { return button(tab, "Find Duplicates")->isEnabled(); });
+    };
+    const auto report = test_support::checkTab("duplicates", useIt, {.readLater = {"Min size (KB):"}});
+
+    CHECK(report.problems == "");
+    // The folder and its button, the size, the box that watches, the three actions and the panel
+    CHECK(report.controls == 8);
 }

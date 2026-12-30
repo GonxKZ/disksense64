@@ -29,13 +29,19 @@ struct Scene {
     QWidget& tab(const char* name) const;
 };
 
-// The menu entry, the button or the box with exactly this text, without the letter that opens it with the keyboard.
-// The test stops if there is none.
+// page_check.h puts them around each text that goes through tr()
+constexpr QChar openingMark = u'\u27E6';
+constexpr QChar closingMark = u'\u27E7';
+
+// The text of a control without these marks, and without the one of the letter that opens it with the keyboard
+QString plain(QString text);
+
+// The menu entry, the button or the box with exactly this plain text. The test stops if there is none.
 QAction* menuEntry(const QWidget& parent, const QString& text);
 QPushButton* button(const QWidget& parent, const QString& text);
 QCheckBox* checkBox(const QWidget& parent, const QString& text);
 
-// The field whose label has exactly this text. The test stops if there is none.
+// The field whose label has exactly this plain text. The test stops if there is none.
 QWidget& withLabel(const QWidget& parent, const QString& text);
 template <typename Field> Field& field(const QWidget& parent, const QString& label) {
     return dynamic_cast<Field&>(withLabel(parent, label));

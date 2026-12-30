@@ -28,9 +28,15 @@ QWidget& Scene::tab(const char* name) const {
     return *tab;
 }
 
+QString plain(QString text) {
+    for (const QChar mark : {openingMark, closingMark, QChar(u'&')})
+        text.remove(mark);
+    return text;
+}
+
 template <typename T> static T* withText(const QWidget& parent, const QString& text) {
     for (T* candidate : parent.findChildren<T*>()) {
-        if (candidate->text().remove('&') == text)
+        if (plain(candidate->text()) == text)
             return candidate;
     }
     FAIL("nothing here says: " << text.toStdString());

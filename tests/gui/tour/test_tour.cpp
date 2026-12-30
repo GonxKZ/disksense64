@@ -3,7 +3,7 @@
 #include <QLabel>
 #include <QWizard>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 TEST_CASE("the tour opens with the menu and every page of it says something") {
     const test_support::Scene scene;
@@ -22,4 +22,11 @@ TEST_CASE("the tour opens with the menu and every page of it says something") {
     CHECK(pages == 5);
     tour->button(QWizard::FinishButton)->click();
     CHECK_FALSE(tour->isVisible());
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto report = test_support::checkDialog("tour");
+
+    CHECK(report.problems == "");
+    CHECK(report.controls > 0);
 }

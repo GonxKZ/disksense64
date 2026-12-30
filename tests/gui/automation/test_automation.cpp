@@ -2,13 +2,16 @@
 
 #include <QLabel>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
-TEST_CASE("the tab says that this function is not there yet") {
+TEST_CASE("the tab says that this function is not there yet, and has nothing to press") {
     const test_support::Scene scene;
 
     const auto* text = qobject_cast<const QLabel*>(&scene.tab("automation"));
 
     REQUIRE(text);
     CHECK(text->text().toStdString() == doctest::Contains("yet. See docs/guia/herramientas.md"));
+    const auto report = test_support::checkTab("automation");
+    CHECK(report.problems == "");
+    CHECK(report.controls == 0);
 }

@@ -2,7 +2,7 @@
 
 #include <QTableWidget>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::button;
 using test_support::Scene;
@@ -76,4 +76,17 @@ TEST_CASE("it can be cancelled, and used again") {
 
     CHECK(tab.findChild<QTableWidget*>()->rowCount() == 0);
     CHECK(analyze(scene, scene.files).rowCount() == 1);
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto useIt = [](Scene& scene, QWidget& tab) {
+        test_support::writeFile(scene.files / "one.bin", "mine");
+        test_support::writeFolder(tab, scene.files);
+        button(tab, "Analyze Top Files")->click();
+        test_support::waitUntil([&] { return button(tab, "Analyze Top Files")->isEnabled(); });
+    };
+    const auto report = test_support::checkTab("top_files", useIt);
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 4);
 }

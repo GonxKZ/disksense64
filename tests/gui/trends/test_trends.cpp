@@ -4,7 +4,7 @@
 
 #include "modules/frontend/widgets/chart_widget.h"
 #include "tabs/trends/scan_history.h"
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 namespace fs = std::filesystem;
 using test_support::Scene;
@@ -103,4 +103,16 @@ TEST_CASE("if a scan cannot be saved, the tab says it") {
     test_support::scanFolder(scene, scene.files);
 
     test_support::waitUntil([&] { return title(scene) == "The scan could not be saved, so it is not here."; });
+}
+
+TEST_CASE("its texts are in Spanish and its button can be reached with the tabulator") {
+    const auto report = test_support::checkTab("trends", [](Scene& scene, QWidget& tab) {
+        test_support::writeFile(scene.files / "one.bin", "mine");
+        test_support::scanFolder(scene, scene.files);
+        // The window has another tab like this one, and both save the scan
+        test_support::waitUntil([&] { return tab.findChild<Chart*>()->data().count() > 0; });
+    });
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 1);
 }

@@ -2,7 +2,7 @@
 
 #include <QLineEdit>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::Scene;
 
@@ -77,4 +77,11 @@ TEST_CASE("without a host or without a path it does not try") {
     CHECK(readFolder(scene, " ", "/") == "");
     CHECK(readFolder(scene, "ana@server", "") == "");
     CHECK(test_support::progress(scene.tab("remote")) == "Write the host and the path first.");
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto report = test_support::checkTab("remote", {}, {.readLater = {"Host (user@host):", "Path:"}});
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 4);
 }

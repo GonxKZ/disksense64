@@ -9,7 +9,7 @@
 #include <QListWidget>
 #include <QSpinBox>
 
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::Scene;
 
@@ -132,4 +132,19 @@ TEST_CASE("a folder can be taken out of the list, and none can be there twice") 
     test_support::button(*settings.dialog, "Remove")->click();
 
     CHECK(excluded->count() == 0);
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto useIt = [](Scene&, QWidget& dialog) {
+        test_support::field<QSpinBox>(dialog, "Minimum size:").setValue(20);
+        test_support::field<QSpinBox>(dialog, "Maximum size:").setValue(10);
+        dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+    };
+    const auto report = test_support::checkDialog(
+        "settings", useIt,
+        {.data = {"Español", "English"},
+         .readLater = {"Language:", "Excluded directories", "File types:", "Minimum size:", "Maximum size:"}});
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 12);
 }
