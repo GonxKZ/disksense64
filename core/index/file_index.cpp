@@ -157,6 +157,9 @@ static FileEntry readFile(const Statement& row) {
 
 // Takes out each "..". The folder before it can be a link, and then ".." is the one above where the link leads.
 static fs::path withoutParents(const fs::path& path) {
+#ifdef _WIN32
+    return path.lexically_normal(); // Windows takes them out of the text, without looking at the links
+#else
     fs::path result;
     for (const auto& part : path) {
         if (part != "..") {
@@ -168,6 +171,7 @@ static fs::path withoutParents(const fs::path& path) {
         result = (error ? result.lexically_normal() : folder).parent_path();
     }
     return result;
+#endif
 }
 
 static std::string normalPath(const std::string& path) {
@@ -176,10 +180,8 @@ static std::string normalPath(const std::string& path) {
         std::error_code noCurrentFolder;
         full = fs::current_path(noCurrentFolder) / full;
     }
-#ifndef _WIN32 // Windows takes them out of the text, without looking at the links
     if (path.find("..") != path.npos)
         full = withoutParents(full);
-#endif
     return full.lexically_normal().make_preferred().string();
 }
 

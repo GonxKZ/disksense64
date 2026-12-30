@@ -24,7 +24,7 @@ static std::vector<std::string> exported(const std::filesystem::path& target) {
 TEST_CASE("another run exports what was scanned, and scanning again does not repeat anything") {
     test_support::TemporaryFolder folder;
     std::vector<std::string> expected;
-    for (int i = 0; i < 20; ++i) {
+    for (size_t i = 0; i < 20; ++i) {
         const auto file = folder.path() / "files" / std::to_string(i % 3) / (std::to_string(i) + ".txt");
         test_support::writeFile(file, std::string(i * 1000, 'a'));
         expected.push_back(file.string() + ' ' + std::to_string(i * 1000));

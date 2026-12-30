@@ -5,6 +5,7 @@
 #include <atomic>
 #include <limits>
 #include <thread>
+#include <utility>
 
 #include "tests/support/test_support.h"
 #include "tests/unit/index/index_support.h"
