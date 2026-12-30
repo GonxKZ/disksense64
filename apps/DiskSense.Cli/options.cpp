@@ -141,8 +141,16 @@ bool Options::parse(std::vector<std::string> arguments) {
             throw Misuse(argument + " has no value");
         onlyNames = onlyNames || argument == "--";
 
-        // CLI11 reads "[[aa]]" as an escaped "[a]", which is another folder. Escaped once more, it reads what it says
         const std::string value = argument.substr(start);
+        if (start > 0 && value == "{}") {
+            // CLI11 reads "--json={}" as "--json", and so with every option that can go without a value
+            const std::string name = argument.substr(0, start - 1);
+            const CLI::Option* const option = m_app->get_option_no_throw(name);
+            if (option != nullptr && option->get_items_expected_max() == 0)
+                throw Misuse(name + ": \"{}\" is not expected");
+        }
+
+        // CLI11 reads "[[aa]]" as an escaped "[a]", which is another folder. Escaped once more, it reads what it says
         if (value.starts_with("[[") && value.ends_with("]]")) {
             argument.resize(start);
             argument += "[[";
