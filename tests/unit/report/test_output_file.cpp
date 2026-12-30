@@ -13,6 +13,7 @@ using report::OutputFile;
 using test_support::readTree;
 
 using Tree = std::map<std::string, std::string>;
+using Permissions = std::map<std::string, fs::perms>;
 
 TEST_CASE("the file appears whole at the end, in place of the one that there was") {
     const test_support::TemporaryFolder folder;
@@ -83,6 +84,29 @@ TEST_CASE("it writes to the file that a link points to, and keeps its permission
     CHECK(test_support::readFile(folder.path() / "real" / "list.csv") == "today");
     CHECK(fs::status(folder.path() / "real" / "list.csv").permissions() ==
           (fs::perms::owner_read | fs::perms::owner_write));
+}
+
+TEST_CASE("until it is whole only its owner can read it, and then it has the permissions of the previous one") {
+    using enum fs::perms;
+    const test_support::TemporaryFolder folder;
+    const fs::path destination = folder.path() / "list.csv";
+    test_support::writeFile(destination, "yesterday");
+    fs::permissions(destination, owner_read | owner_write | group_read);
+
+    const auto permissions = [&] {
+        Permissions found;
+        for (const auto& entry : fs::directory_iterator(folder.path()))
+            found[entry.path().extension().string()] = entry.status().permissions();
+        return found;
+    };
+
+    OutputFile file(destination);
+    file.stream() << "today" << std::flush;
+    CHECK(permissions() ==
+          Permissions{{".csv", owner_read | owner_write | group_read}, {".part", owner_read | owner_write}});
+
+    CHECK_FALSE(file.commit());
+    CHECK(permissions() == Permissions{{".csv", owner_read | owner_write | group_read}});
 }
 
 TEST_CASE("a link to a file that does not exist yet stays, and the file appears where it points to") {

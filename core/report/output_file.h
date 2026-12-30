@@ -34,8 +34,9 @@ private:
     // std::ofstream only says that it could not write. This remembers why.
     class Buffer : public std::streambuf {
     public:
-        // A new file cannot take the place of any other, and one that is already there is not emptied
-        void open(const std::filesystem::path& path, bool isNew);
+        // With a mode, such as 0600, it creates the file, which cannot take the place of any other. Without it, the
+        // file has to be there already, and is not emptied
+        void open(const std::filesystem::path& path, int mode = 0);
         void close();
 
         std::error_code error;
@@ -52,7 +53,8 @@ private:
     };
 
     std::filesystem::path m_destination;
-    std::filesystem::path m_temporary; // empty if there is none
+    std::filesystem::file_status m_before; // what there was in the destination
+    std::filesystem::path m_temporary;     // empty if there is none
     Buffer m_buffer;
     std::ostream m_stream;
 };

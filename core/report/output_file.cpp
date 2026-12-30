@@ -16,13 +16,14 @@ void OutputFile::Buffer::check(bool well) {
         error.assign(errno, std::generic_category());
 }
 
-void OutputFile::Buffer::open(const fs::path& path, bool isNew) {
+void OutputFile::Buffer::open(const fs::path& path, int mode) {
+    const bool isNew = mode != 0;
 #ifdef _WIN32
     m_file = _wfopen(path.c_str(), isNew ? L"wb" : L"r+b");
 #else
     // fopen() would also take a file or a link that somebody else has left there, and let everybody change the new one
     // unless the umask of the person says otherwise
-    const int descriptor = ::open(path.c_str(), O_WRONLY | O_CLOEXEC | (isNew ? O_CREAT | O_EXCL : 0), 0644);
+    const int descriptor = ::open(path.c_str(), O_WRONLY | O_CLOEXEC | (isNew ? O_CREAT | O_EXCL : 0), mode);
     m_file = descriptor < 0 ? nullptr : ::fdopen(descriptor, "wb");
 #endif
     check(m_file != nullptr);
@@ -61,14 +62,14 @@ OutputFile::OutputFile(const fs::path& destination)
     : m_destination(destination)
     , m_stream(&m_buffer) {
     std::error_code error;
-    const fs::file_status before = fs::status(destination, error);
-    if (before.type() == fs::file_type::none) { // nobody knows what is there, as with a link to itself
+    m_before = fs::status(destination, error);
+    if (m_before.type() == fs::file_type::none) { // nobody knows what is there, as with a link to itself
         m_buffer.error = error;
         return;
     }
-    if (fs::exists(before)) {
-        m_buffer.open(destination, false);
-        if (m_buffer.error || !fs::is_regular_file(before))
+    if (fs::exists(m_before)) {
+        m_buffer.open(destination);
+        if (m_buffer.error || !fs::is_regular_file(m_before))
             return;
         // It was only to know whether the person can change this file. To rename over it, its folder is enough
         m_buffer.close();
@@ -80,12 +81,10 @@ OutputFile::OutputFile(const fs::path& destination)
 
     const fs::path temporary =
         m_destination.parent_path() / (".disksense-" + std::to_string(std::random_device()()) + ".part");
-    m_buffer.open(temporary, true);
-    if (m_buffer.error)
-        return;
-    m_temporary = temporary;
-    if (fs::exists(before))
-        fs::permissions(m_temporary, before.permissions(), m_buffer.error);
+    // The old file could be private. Until the new one has its permissions, nobody else reads what is in it
+    m_buffer.open(temporary, fs::exists(m_before) ? 0600 : 0644);
+    if (!m_buffer.error)
+        m_temporary = temporary;
 }
 
 OutputFile::~OutputFile() {
@@ -98,7 +97,10 @@ OutputFile::~OutputFile() {
 std::error_code OutputFile::commit() {
     m_buffer.close();
     if (!m_buffer.error && !m_temporary.empty()) {
-        fs::rename(m_temporary, m_destination, m_buffer.error);
+        if (fs::exists(m_before))
+            fs::permissions(m_temporary, m_before.permissions(), m_buffer.error);
+        if (!m_buffer.error)
+            fs::rename(m_temporary, m_destination, m_buffer.error);
         if (!m_buffer.error)
             m_temporary.clear();
     }
