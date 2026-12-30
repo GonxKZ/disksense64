@@ -176,7 +176,8 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # clang-tidy reads the headers of Qt again for each file, so this grows with each tab of the window
+    timeout-minutes: 20
     env:
       CC: clang-21
       CXX: clang++-21
