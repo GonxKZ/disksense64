@@ -32,6 +32,9 @@ jobs:
         env:
           HISTORY: ${{ github.event_name == 'pull_request' && 'HEAD' || '--all' }}
         run: .github/scripts/find-secrets.sh "$HISTORY"
+      - name: Try that search with a made-up secret
+        if: ${{ !cancelled() }}
+        run: .github/scripts/test-find-secrets.sh
       # It recognizes the files of other projects by their content, so it also finds what nobody has declared
       - name: Look for advisories of the code copied from other projects
         if: ${{ !cancelled() }}

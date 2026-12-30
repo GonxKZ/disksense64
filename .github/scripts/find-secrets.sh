@@ -11,6 +11,12 @@ gitleaks=ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a6
 # Git does not show what a merge adds unless it is told to compare it with a parent
 history=("$@" --diff-merges=first-parent)
 
+# Git says nothing about the commits that a shallow clone does not have
+if [ -e .git/shallow ]; then
+    echo "This is a shallow clone, without the whole history. To bring the rest: git fetch --unshallow" >&2
+    exit 1
+fi
+
 # With the attributes of the empty tree, a .gitattributes cannot hide a file from the search
 in_container() {
     docker run --rm --env GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 --volume "$PWD:/repo:ro" "$@"
