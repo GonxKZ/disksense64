@@ -19,13 +19,15 @@ TEST_CASE("the file appears whole at the end, in place of the one that there was
     const test_support::TemporaryFolder folder;
     const fs::path destination = folder.path() / "list.csv";
     test_support::writeFile(destination, "yesterday");
+    fs::create_hard_link(destination, folder.path() / "another name");
 
     OutputFile file(destination);
     file.stream() << "today" << std::flush;
     CHECK(test_support::readFile(destination) == "yesterday");
 
     CHECK_FALSE(file.commit());
-    CHECK(readTree(folder.path()) == Tree{{"list.csv", "today"}});
+    // Written on top of the old one, a full disk would destroy it
+    CHECK(readTree(folder.path()) == Tree{{"another name", "yesterday"}, {"list.csv", "today"}});
 }
 
 TEST_CASE("without commit() nothing changes and nothing is left behind") {
