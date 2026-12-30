@@ -11,6 +11,7 @@
 TEST_CASE("two folders scanned one after the other are both exported") {
     // With the first index the second scan crashed
     test_support::TemporaryFolder folder;
+    test_support::setVariable("XDG_DATA_HOME", (folder.path() / "data").string());
     for (int i = 0; i < 40; ++i)
         test_support::writeFile(folder.path() / "first" / (std::to_string(i) + ".txt"), std::string(200 + i, 'a'));
     for (int i = 0; i < 3; ++i)
@@ -28,6 +29,7 @@ TEST_CASE("two folders scanned one after the other are both exported") {
 
 TEST_CASE("the name of a file cannot add another one to what is exported") {
     test_support::TemporaryFolder folder;
+    test_support::setVariable("XDG_DATA_HOME", (folder.path() / "data").string());
     const auto files = folder.path() / "files";
     test_support::writeFile(files / R"(a","size":0},{"path":"b)", "mine");
     MainWindow window;

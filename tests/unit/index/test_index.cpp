@@ -1,3 +1,5 @@
+// The methods that the programs have used since the index was only in memory
+
 #include <doctest/doctest.h>
 
 #include <string>
@@ -5,6 +7,7 @@
 #include <vector>
 
 #include "core/index/lsm_index.h"
+#include "tests/support/test_support.h"
 
 static FileEntry file(const std::string& path, FileId id, uint64_t size) {
     FileEntry entry(1, id, 0, size);
@@ -22,7 +25,8 @@ static std::vector<std::string> paths(const std::vector<FileEntry>& entries) {
 using Paths = std::vector<std::string>;
 
 TEST_CASE("scanning the same folder again keeps one entry per file, with its last data") {
-    LSMIndex index("index");
+    test_support::TemporaryFolder folder;
+    LSMIndex index(folder.path());
     index.put(file("/a/notes.txt", 10, 100));
     index.put(file("/a/photo.jpg", 11, 200));
 
@@ -35,7 +39,8 @@ TEST_CASE("scanning the same folder again keeps one entry per file, with its las
 }
 
 TEST_CASE("files can be found by their size") {
-    LSMIndex index("index");
+    test_support::TemporaryFolder folder;
+    LSMIndex index(folder.path());
     index.put(file("/a/one", 1, 4096));
     index.put(file("/b/two", 2, 4096));
     index.put(file("/b/three", 3, 5000));
@@ -45,7 +50,8 @@ TEST_CASE("files can be found by their size") {
 }
 
 TEST_CASE("a file leaves the index by its path or by its number") {
-    LSMIndex index("index");
+    test_support::TemporaryFolder folder;
+    LSMIndex index(folder.path());
     index.put(file("/a/one", 1, 10));
     index.put(file("/a/two", 2, 20));
     index.put(file("/a/three", 3, 30));
@@ -59,7 +65,8 @@ TEST_CASE("a file leaves the index by its path or by its number") {
 }
 
 TEST_CASE("it can be read while another thread scans") {
-    LSMIndex index("index");
+    test_support::TemporaryFolder folder;
+    LSMIndex index(folder.path());
     const uint64_t big = 1024 * 1024 * 1024;
 
     std::thread scan([&] {
