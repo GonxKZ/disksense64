@@ -263,6 +263,16 @@ TEST_CASE("a scan says whether the settings may have left files out of it") {
     }
 }
 
+TEST_CASE("the paths in the index begin with the folder of the summary, however it was written") {
+    Scene scene;
+    test_support::writeFile(scene.files / "one.bin", "mine");
+
+    REQUIRE(scene.scan.start(scene.request(scene.files / ".." / "files" / "")));
+
+    CHECK(scene.end().folder.toStdString() == scene.files.string());
+    CHECK(scene.scan.lastResult().index().all().front().fullPath == (scene.files / "one.bin").string());
+}
+
 TEST_CASE("the index keeps the files of every folder that has been scanned") {
     Scene scene;
     test_support::writeFile(scene.files / "a" / "one.bin", "mine");

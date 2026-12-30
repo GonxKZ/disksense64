@@ -4,6 +4,7 @@ file(GLOB tabs CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/apps/DiskSense.Gui/tabs/*
 list(LENGTH tabs tab_count)
 target_compile_definitions(test_window PRIVATE TAB_COUNT=${tab_count})
 
+disksense_add_test(test_open_window SOURCES test_open_window.cpp LIBRARIES gui_support)
 disksense_add_test(test_safety_banner SOURCES test_safety_banner.cpp LIBRARIES gui_support)
 
 # It measures how long the window takes to answer, so it runs alone

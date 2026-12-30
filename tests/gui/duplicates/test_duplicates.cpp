@@ -95,6 +95,20 @@ TEST_CASE("until a cancelled scan stops, the tab and the window say that it is b
     CHECK(scene.window.statusBar()->currentMessage() == "Cancelling the scan...");
 }
 
+TEST_CASE("a scan that begins during a search for duplicates takes its line of progress") {
+    Scene scene;
+    const auto slow = scene.folder.path() / "slow";
+    test_support::createSlowFolder(slow);
+    const QWidget& tab = scene.tab("duplicates");
+
+    button(tab, "Find Duplicates")->click();
+    scene.window.scan(test_support::toQString(slow));
+    test_support::waitUntil([&] { return scene.services.tasks.children().isEmpty(); });
+
+    CHECK(test_support::progress(tab) == doctest::Contains("Scanning: "));
+    CHECK_FALSE(button(tab, "Find Duplicates")->isEnabled());
+}
+
 TEST_CASE("a folder that the settings leave out is not an empty folder either") {
     Scene scene;
     test_support::writeFile(scene.files / "one.bin", "mine");

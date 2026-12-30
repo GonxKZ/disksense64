@@ -7,6 +7,7 @@
 #include "services/services.h"
 #include "theme/theme.h"
 #include "window/mainwindow.h"
+#include "window/open_window.h"
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -22,12 +23,7 @@ int main(int argc, char* argv[]) {
     app.setStyleSheet(darkTheme());
 
     Services services(platform::data_folder(), QSettings().fileName());
-    I18nManager i18n;
-    i18n.loadLanguage(services.preferences.language());
-
-    MainWindow window(services);
-    window.show();
-    if (services.preferences.showsWelcome())
-        window.openDialog("welcome");
+    I18nManager language;
+    const auto window = openWindow(services, language);
     return QApplication::exec();
 }

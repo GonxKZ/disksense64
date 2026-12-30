@@ -81,6 +81,18 @@ TEST_CASE("the watch goes after the last scan, and ends with its box") {
     CHECK(says(scene, "/two is no longer watched"));
 }
 
+TEST_CASE("a scan that fails leaves the watch where it was") {
+    Scene scene;
+    test_support::writeFile(scene.files / "old", "mine");
+    watchBox(scene).click();
+    test_support::scanFolder(scene, scene.files);
+
+    test_support::scanFolder(scene, scene.folder.path() / "missing");
+
+    CHECK(says(scene, "could not be scanned"));
+    CHECK_FALSE(says(scene, "is no longer watched"));
+}
+
 TEST_CASE("if the system does not let it watch, it says why and the box goes back") {
     Scene scene;
     test_support::writeFile(scene.files / "old", "mine");

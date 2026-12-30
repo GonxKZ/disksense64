@@ -9,7 +9,7 @@
 #include "modules/frontend/widgets/chart_widget.h"
 #include "modules/frontend/widgets/sunburst_widget.h"
 #include "modules/frontend/widgets/treemap_widget.h"
-#include "tests/gui/support/gui_support.h"
+#include "tests/gui/support/page_check.h"
 
 using test_support::Scene;
 
@@ -97,4 +97,17 @@ TEST_CASE("the map shows the last folder that has been scanned") {
 
     test_support::scanFolder(scene, scene.files / "two");
     test_support::waitUntil([&] { return map->nodeCount() == 2; });
+}
+
+TEST_CASE("it can be used with the keyboard, with a screen reader and in Spanish") {
+    const auto report = test_support::checkTab("visualization", [](Scene& scene, QWidget& tab) {
+        test_support::writeFile(scene.files / "a.jpg", "mine");
+        test_support::checkBox(tab, "Show Sunburst")->click();
+        test_support::writeFolder(tab, scene.files);
+        test_support::button(tab, "Generate Visualization")->click();
+        test_support::waitUntil([&] { return chartOf(tab).count() == 1; });
+    });
+
+    CHECK(report.problems == "");
+    CHECK(report.controls == 6);
 }
