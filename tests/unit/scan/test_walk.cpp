@@ -205,21 +205,24 @@ TEST_CASE("any name that the system accepts is read") {
 }
 
 // Writes a file under many folders, one inside another. It goes down into each of them, because the system does not
-// accept the whole path at once.
-static void writeDeepFile(const fs::path& root, const std::string& name, int levels) {
+// accept the whole path at once. Returns false if it does not accept the folders in any way.
+static bool writeDeepFile(const fs::path& root, const std::string& name, int levels) {
     const fs::path before = fs::current_path();
     fs::current_path(root);
-    for (int i = 0; i < levels; ++i) {
-        fs::create_directory(name);
-        fs::current_path(name);
+    std::error_code error;
+    for (int i = 0; i < levels && !error; ++i) {
+        if (fs::create_directory(name, error))
+            fs::current_path(name, error);
     }
-    writeFile("./treasure.txt", "gold");
+    if (!error)
+        writeFile("./treasure.txt", "gold");
     fs::current_path(before);
+    return !error;
 }
 
 TEST_CASE("it reaches a folder that is 1500 levels deep") {
     TemporaryFolder folder;
-    writeDeepFile(folder.path(), "d", 1500);
+    REQUIRE(writeDeepFile(folder.path(), "d", 1500));
 
     const auto scan = scanFolder(folder.path());
 
@@ -229,18 +232,25 @@ TEST_CASE("it reaches a folder that is 1500 levels deep") {
 }
 
 TEST_CASE("a path can be longer than what the system accepts at once") {
-    constexpr int LEVELS = 60;
-    TemporaryFolder folder;
-    writeDeepFile(folder.path(), std::string(200, 'n'), LEVELS);
+    for (const int levels : {35, 60}) { // almost two and three times the 4096 letters that it accepts
+        TemporaryFolder folder;
+        if (!writeDeepFile(folder.path(), std::string(200, 'n'), levels)) {
+            // AppArmor, which guards the containers of Docker, does not accept more than 8192 letters in any way
+            REQUIRE(levels == 60);
+            MESSAGE("not tried with ", levels, " levels");
+            continue;
+        }
 
-    const auto scan = scanFolder(folder.path());
+        const auto scan = scanFolder(folder.path());
 
-    REQUIRE(scan.files.size() == 1);
-    const auto& [path, entry] = *scan.files.begin();
-    CHECK(path.substr(LEVELS * 201) == "treasure.txt"); // after almost three times the 4096 letters that it accepts
-    CHECK(entry.sizeLogical == 4);
-    CHECK(entry.headTail16);
-    CHECK(scan.report.unread.empty());
+        CAPTURE(levels);
+        REQUIRE(scan.files.size() == 1);
+        const auto& [path, entry] = *scan.files.begin();
+        CHECK(path.substr(levels * size_t{201}) == "treasure.txt");
+        CHECK(entry.sizeLogical == 4);
+        CHECK(entry.headTail16);
+        CHECK(scan.report.unread.empty());
+    }
 }
 
 TEST_CASE("it does not wait for somebody to write in a pipe") {
