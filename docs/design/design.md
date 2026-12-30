@@ -1,3 +1,5 @@
+This document does not describe the current program. The [README](../../README.md) and the [guides](../guia/) do, in Spanish.
+
 # DiskSense64 - Disk Analysis Suite
 
 ## Overview

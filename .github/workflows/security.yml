@@ -11,10 +11,15 @@ on:
 permissions:
   contents: read
 
+# When bash is asked for by its name, GitHub adds pipefail: a step also fails if the first program of a pipe does
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Each step runs although another one fails, to see everything that there is to fix
   checks:
-    name: Secrets, copied code and workflows
+    name: Secrets, dependencies and workflows
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -22,16 +27,28 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A secret in another branch does not stop a pull request
       - name: Look for secrets in the whole history
         env:
-          GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-        run: docker run --rm --volume "$PWD:/repo:ro" "$GITLEAKS" git --no-banner --redact /repo
+          HISTORY: ${{ github.event_name == 'pull_request' && 'HEAD' || '--all' }}
+        run: .github/scripts/find-secrets.sh "$HISTORY"
+      - name: Try that search with a made-up secret
+        if: ${{ !cancelled() }}
+        run: .github/scripts/test-find-secrets.sh
       # It recognizes the files of other projects by their content, so it also finds what nobody has declared
       - name: Look for advisories of the code copied from other projects
         if: ${{ !cancelled() }}
         env:
           OSV_SCANNER: ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
         run: docker run --rm --volume "$PWD:/repo:ro" "$OSV_SCANNER" scan source --recursive --allow-no-lockfiles /repo
+      # GitHub only knows the actions, because nothing else here has a list of dependencies that it can read. The
+      # licences are those of tests/repo/notices/check_notices.cmake
+      - name: Review the dependencies that change
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-scopes: runtime, development, unknown
+          allow-licenses: Apache-2.0, blessing, BSD-3-Clause, CC0-1.0, LGPL-3.0-only, MIT
       - name: Run actionlint
         if: ${{ !cancelled() }}
         env:
