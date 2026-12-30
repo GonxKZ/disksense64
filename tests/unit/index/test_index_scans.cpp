@@ -145,6 +145,7 @@ TEST_CASE("two programs can scan at the same time without removing the files of 
     CHECK(console.finishScan().reason == "");
 
     CHECK(findPaths(window) == Paths{"/a/1", "/a/4", "/a/sub/2", "/a/sub/3"});
+    CHECK(findScans(window, "/a").at(0).files == 4); // All that is in the folder, whoever has saved it
 }
 
 TEST_CASE("the size of a scan can go beyond what SQLite adds up") {

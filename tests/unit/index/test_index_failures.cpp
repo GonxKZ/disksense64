@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <chrono>
 #include <csignal>
 #include <map>
 #include <thread>
@@ -381,6 +382,28 @@ TEST_CASE("hashes of an algorithm that this version does not know are not given"
     REQUIRE(entries.size() == 1);
     CHECK_FALSE(entries[0].headTail16.has_value());
     CHECK_FALSE(entries[0].contentHash.has_value());
+}
+
+TEST_CASE("while another program saves, it waits for its turn") {
+    TemporaryFolder folder;
+    saveOldScan(folder.path());
+    sqlite3* other = nullptr;
+    REQUIRE(sqlite3_open((folder.path() / "index.sqlite").c_str(), &other) == SQLITE_OK);
+    REQUIRE(sqlite3_exec(other, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK);
+
+    std::string reason = "it has not ended";
+    std::thread thread([&] {
+        FileIndex index(folder.path());
+        index.put(fileEntry("/a/new"));
+        reason = index.flush().reason;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(200)); // It can already read the file, but not save
+    CHECK(sqlite3_exec(other, "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK);
+    thread.join();
+    sqlite3_close(other);
+
+    CHECK(reason == "");
+    CHECK(findPaths(FileIndex(folder.path())) == Paths{"/a/gone", "/a/kept", "/a/new"});
 }
 
 TEST_CASE("two programs that save at the same time wait for each other") {

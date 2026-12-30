@@ -74,8 +74,9 @@ struct ScanOutcome {
 // it had, and every method that should have saved something returns the reason. If the file cannot be read either, this
 // run only sees what comes from then on, and the reason says so.
 //
-// Paths are bytes in any encoding. They are saved whole, with the current folder in front of those that are relative,
-// because another run can start in another folder.
+// Paths are bytes in any encoding, except on Windows, where they have to be UTF-8, as the scans give them. They are
+// saved whole, with the current folder in front of those that are relative, because another run can start in another
+// folder.
 //
 // It does not save pathId, which is a hash of the path, nor the perceptual hash, the dimensions and the duration, which
 // no scan fills.
