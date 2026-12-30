@@ -40,7 +40,7 @@ TEST_CASE("a scan that begins in the menu is shown here") {
     Scene scene;
     test_support::writeFile(scene.files / "one.bin", "mine");
     auto* tabs = scene.window.findChild<QTabWidget*>();
-    tabs->setCurrentIndex(3);
+    tabs->setCurrentIndex(tabs->indexOf(&scene.tab("duplicates")) + 1);
 
     test_support::answerFileDialog(scene.files);
     test_support::menuEntry(scene.window, "Scan Directory...")->trigger();

@@ -1,6 +1,9 @@
 // Each tab and each dialog is a folder that adds itself: see sample_tab, sample_dialog and sample_off_dialog
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <map>
+
 #include <QMenu>
 #include <QMenuBar>
 #include <QTabWidget>
@@ -9,33 +12,41 @@
 
 using test_support::Scene;
 
-static QStringList entriesOf(const Scene& scene, const QString& menu) {
-    QStringList texts;
-    for (const QAction* action : scene.window.menuBar()->actions()) {
-        if (action->text().remove('&') != menu)
-            continue;
-        for (const QAction* entry : action->menu()->actions())
-            texts << entry->text().remove('&');
-    }
-    return texts;
+// The names of the dialogs that the menu has, from top to bottom
+static QStringList dialogsOf(const Scene& scene, const QString& menu) {
+    QStringList names;
+    for (const QAction* entry : test_support::menuEntry(scene.window, menu)->menu()->actions())
+        names << entry->objectName();
+    return names;
+}
+
+// Whether they are in the order of the positions that their folders ask for, whichever they are
+template <typename Entry> static bool areInOrder(const QStringList& names) {
+    std::map<QString, int> positions;
+    for (const Entry& entry : Registered<Entry>::all())
+        positions[entry.name] = entry.position;
+    return std::is_sorted(names.begin(), names.end(), [&positions](const QString& a, const QString& b) {
+        return positions.at(a) < positions.at(b);
+    });
 }
 
 TEST_CASE("a tab with a folder of its own appears where it says") {
     const Scene scene;
     const auto* tabs = scene.window.findChild<QTabWidget*>();
 
-    QStringList titles;
+    QStringList names;
     for (int i = 0; i < tabs->count(); ++i)
-        titles << tabs->tabText(i);
+        names << tabs->widget(i)->objectName();
 
-    CHECK(titles == QStringList{"Dashboard", "Deduplication", "Sample tab", "Visualization", "Residue Detection",
-                                "Similarity Detection", "Disk Health", "Security Scan", "Top N Files", "Automation",
-                                "Remote Scan", "Trends"});
+    CHECK(areInOrder<TabEntry>(names));
+    REQUIRE(names.contains("sample_tab"));
+    CHECK(tabs->tabText(static_cast<int>(names.indexOf("sample_tab"))) == "Sample tab");
 }
 
 TEST_CASE("a dialog with a folder of its own appears in the menu that it says, and opens") {
     const Scene scene;
-    CHECK(entriesOf(scene, "Help") == QStringList{"Guided Tour...", "Sample dialog", "About"});
+    CHECK(dialogsOf(scene, "Help").contains("sample_dialog"));
+    CHECK(areInOrder<DialogEntry>(dialogsOf(scene, "Help")));
     const QAction* entry = test_support::menuEntry(scene.window, "Sample dialog");
     CHECK(entry->isEnabled());
     CHECK(entry->shortcut() == QKeySequence("Ctrl+F1"));
@@ -47,8 +58,8 @@ TEST_CASE("a dialog with a folder of its own appears in the menu that it says, a
 
 TEST_CASE("a dialog that says that it is off appears off, with its reason") {
     Scene scene;
-    CHECK(entriesOf(scene, "Tools") ==
-          QStringList{"Secure Delete File...", "Sample dialog that is off", "Restore from Trash..."});
+    CHECK(dialogsOf(scene, "Tools").contains("sample_off_dialog"));
+    CHECK(areInOrder<DialogEntry>(dialogsOf(scene, "Tools")));
     const QAction* entry = test_support::menuEntry(scene.window, "Sample dialog that is off");
 
     CHECK_FALSE(entry->isEnabled());

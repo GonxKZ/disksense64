@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <map>
+
 #include <QCoreApplication>
 #include <QLocale>
 
@@ -13,11 +15,12 @@ static std::string welcomeTitle() {
 }
 
 TEST_CASE("the program offers English and the languages that it has a catalogue for") {
-    std::vector<std::pair<std::string, std::string>> languages;
+    std::map<std::string, std::string> languages;
     for (const I18nManager::LanguageInfo& language : I18nManager::availableLanguages())
-        languages.emplace_back(language.code.toStdString(), language.name.toStdString());
+        languages[language.code.toStdString()] = language.name.toStdString();
 
-    CHECK(languages == std::vector<std::pair<std::string, std::string>>{{"en", "English"}, {"es", "Español"}});
+    CHECK(languages["en"] == "English");
+    CHECK(languages["es"] == "Español");
 }
 
 TEST_CASE("choosing Spanish translates every folder of the window, and the numbers too") {

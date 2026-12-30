@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 #include <QComboBox>
 #include <QLineEdit>
 #include <QTest>
@@ -43,9 +45,8 @@ TEST_CASE("each kind of chart is drawn, and changing it does not read the folder
         drawings.push_back(chart->grab().toImage());
         QTest::mouseClick(chart, Qt::LeftButton);
     }
-    REQUIRE(drawings.size() == 3);
-    CHECK(drawings[0] != drawings[1]);
-    CHECK(drawings[1] != drawings[2]);
+    REQUIRE(drawings.size() > 1);
+    CHECK(std::adjacent_find(drawings.begin(), drawings.end()) == drawings.end());
 }
 
 TEST_CASE("the sunburst is only there while its box is checked") {

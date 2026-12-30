@@ -37,7 +37,7 @@ TEST_CASE("each tab opens with a click") {
     Scene scene;
     scene.window.show();
     const auto* tabs = scene.window.findChild<QTabWidget*>();
-    REQUIRE(tabs->count() == 11);
+    REQUIRE(tabs->count() == TAB_COUNT);
 
     for (int i = tabs->count() - 1; i >= 0; --i) {
         CAPTURE(tabs->tabText(i).toStdString());
