@@ -1,5 +1,6 @@
 #include "modules/frontend/widgets/folder_picker.h"
 
+#include <QDir>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -35,7 +36,12 @@ FolderPicker::FolderPicker(const QString& start, QWidget* parent)
     connect(browse, &QPushButton::clicked, this, [this] { ask([](const QString&) {}); });
 }
 
-QString FolderPicker::folder() const { return m_edit->text().trimmed(); }
+QString FolderPicker::folder() const {
+    const QString text = m_edit->text();
+    const QString trimmed = text.trimmed();
+    // The spaces at the ends usually come from copying the path, but the name of a folder can end in one
+    return text != trimmed && QDir(text).exists() ? text : trimmed;
+}
 
 void FolderPicker::setFolder(const QString& folder) { m_edit->setText(folder); }
 
