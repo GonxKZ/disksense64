@@ -48,6 +48,25 @@ TEST_CASE("each tab opens with a click") {
     }
 }
 
+TEST_CASE("after scanning a folder with a very long name, no tab widens the window") {
+    Scene scene;
+    const auto folder = scene.files / std::string(250, 'a') / std::string(250, 'b');
+    test_support::writeFile(folder / "one.bin", "mine");
+    scene.window.show();
+    const int before = scene.window.width();
+
+    test_support::scanFolder(scene, folder);
+    test_support::waitUntil([&] { return scene.services.tasks.children().isEmpty(); });
+
+    auto* tabs = scene.window.findChild<QTabWidget*>();
+    for (int i = 0; i < tabs->count(); ++i) {
+        CAPTURE(tabs->tabText(i).toStdString());
+        tabs->setCurrentIndex(i);
+        QCoreApplication::processEvents();
+        CHECK(scene.window.width() == before);
+    }
+}
+
 TEST_CASE("the line at the bottom says how the scan goes and how it has ended") {
     Scene scene;
     test_support::writeFile(scene.files / "one.bin", "mine");

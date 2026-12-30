@@ -4,7 +4,6 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QLabel>
 #include <QLocale>
 #include <QPushButton>
 #include <QStorageInfo>
@@ -14,6 +13,7 @@
 
 #include "modules/frontend/text.h"
 #include "modules/frontend/widgets/folder_picker.h"
+#include "modules/frontend/widgets/wrapped_label.h"
 #include "services/scan_text.h"
 #include "services/services.h"
 #include "tabs/dashboard/system_info.h"
@@ -63,8 +63,7 @@ QGroupBox* DashboardTab::createSystemInfo() {
 }
 
 QGroupBox* DashboardTab::createLastScan() {
-    m_lastScan = createValue(tr("There are no scans yet."));
-    m_lastScan->setWordWrap(true);
+    m_lastScan = createWrappedLabel(tr("There are no scans yet."));
 
     auto* group = new QGroupBox(tr("Quick Statistics"));
     auto* layout = new QVBoxLayout(group);

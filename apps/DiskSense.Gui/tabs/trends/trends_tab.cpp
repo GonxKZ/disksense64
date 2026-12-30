@@ -1,12 +1,12 @@
 #include "tabs/trends/trends_tab.h"
 
 #include <QHBoxLayout>
-#include <QLabel>
 #include <QLocale>
 #include <QPushButton>
 #include <QVBoxLayout>
 
 #include "modules/frontend/text.h"
+#include "modules/frontend/widgets/wrapped_label.h"
 #include "services/services.h"
 #include "tabs/trends/scan_history.h"
 #include "window/registry.h"
@@ -21,9 +21,8 @@ static std::filesystem::path historyIn(const std::filesystem::path& dataFolder) 
 TrendsTab::TrendsTab(Services& services)
     : m_services(services)
     , m_file(historyIn(services.dataFolder))
-    , m_folder(new QLabel())
+    , m_folder(createWrappedLabel())
     , m_chart(new ChartWidget(ChartFactory::Line)) {
-    m_folder->setTextFormat(Qt::PlainText);
     auto* refresh = new QPushButton(tr("&Refresh Trends"));
 
     auto* top = new QHBoxLayout();

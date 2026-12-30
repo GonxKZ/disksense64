@@ -15,6 +15,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include "modules/frontend/widgets/wrapped_label.h"
 #include "platform/i18n.h"
 #include "services/services.h"
 #include "window/registry.h"
@@ -37,7 +38,7 @@ SettingsDialog::SettingsDialog(Preferences& preferences, QWidget* parent)
     , m_fileTypes(new QLineEdit())
     , m_minSize(createSizeBox())
     , m_maxSize(createSizeBox())
-    , m_problem(new QLabel()) {
+    , m_problem(createWrappedLabel()) {
     setWindowTitle(tr("Settings"));
     resize(600, 480);
 
@@ -47,7 +48,6 @@ SettingsDialog::SettingsDialog(Preferences& preferences, QWidget* parent)
     m_language->setToolTip(tr("It changes when the program starts again"));
     m_startFolder->setFolder(preferences.startFolder());
     m_fileTypes->setPlaceholderText(tr("All of them. For example: .jpg, .png"));
-    m_problem->setWordWrap(true);
     m_problem->hide();
     auto* buttons =
         new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults);

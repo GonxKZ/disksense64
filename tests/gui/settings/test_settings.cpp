@@ -115,6 +115,18 @@ TEST_CASE("what makes no sense is not saved, and the dialog says what it is") {
     CHECK(scene.services.preferences.scanFilters().minFileSize == 0);
 }
 
+TEST_CASE("however long what makes no sense is, the dialog does not get wider") {
+    const Scene scene;
+    const Settings settings(scene);
+    const int before = settings.dialog->minimumSizeHint().width();
+
+    settings.field<QLineEdit>("File types:").setText(QString(500, 'a') + "?");
+    settings.press(QDialogButtonBox::Ok);
+
+    CHECK(settings.says("a? is not a type of file"));
+    CHECK(settings.dialog->minimumSizeHint().width() == before);
+}
+
 TEST_CASE("a folder can be taken out of the list, and none can be there twice") {
     const Scene scene;
     std::filesystem::create_directories(scene.files);

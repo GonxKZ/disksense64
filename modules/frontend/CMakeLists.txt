@@ -15,6 +15,7 @@ add_library(modules_frontend STATIC
     widgets/results_display.cpp
     widgets/sunburst_widget.cpp
     widgets/treemap_widget.cpp
+    widgets/wrapped_label.cpp
 )
 target_include_directories(modules_frontend PUBLIC include)
 qt_add_translations(modules_frontend TS_FILES frontend_es.ts RESOURCE_PREFIX /translations)
