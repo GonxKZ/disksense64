@@ -1,5 +1,8 @@
 #include <doctest/doctest.h>
 
+#include <sstream>
+
+#include "apps/DiskSense.Cli/program.h"
 #include "tests/cli/support/cli.h"
 
 #ifndef _WIN32
@@ -77,6 +80,26 @@ TEST_CASE("--quiet says nothing when all goes well") {
     CHECK(runCli({"scan", "--json", "--quiet", "b"}).errors == "");
 }
 
+TEST_CASE("the progress is for whoever is looking at it, and is gone at the end") {
+    const Playground folder;
+    for (int i = 0; i < 1000; ++i)
+        test_support::writeFile("many/" + std::to_string(i), "");
+    const auto errorsOf = [](const std::vector<std::string>& arguments, bool attended) {
+        const test_support::TemporaryFolder data;
+        const auto openIndex = [&] { return std::make_unique<LSMIndex>(data.path().string()); };
+        std::ostringstream out;
+        std::ostringstream err;
+        CHECK(cli::run(arguments, {out, err, attended, openIndex}) == cli::ExitCode::Done);
+        return err.str();
+    };
+
+    const std::string line = "Processed 1000 files...";
+    CHECK(errorsOf({"scan", "many"}, true) == line + '\r' + std::string(line.size(), ' ') + '\r');
+    CHECK(errorsOf({"scan", "many", "--quiet"}, true) == "");
+    CHECK(errorsOf({"scan", "many"}, false) == "");
+    CHECK(runCli({"scan", "many"}).errors == ""); // here the errors go to a file
+}
+
 TEST_CASE("scanning ends however big the files are") {
     // The first index locked itself after 64 MiB of files
     const Playground folder;
@@ -144,13 +167,18 @@ TEST_CASE("an output that cannot be written is an error") {
 }
 
 TEST_CASE("the name in a warning cannot give orders to the terminal") {
-    // A link to itself cannot be opened
-    test_support::TemporaryFolder folder;
-    const std::string name = "a\033[2Jb";
-    fs::create_symlink(name, folder.path() / name);
+    if (geteuid() == 0) {
+        MESSAGE("not tried: root can read every folder");
+        return;
+    }
+    const test_support::TemporaryFolder folder;
+    const fs::path closed = folder.path() / "a\033[2Jb";
+    fs::create_directory(closed);
+    fs::permissions(closed, fs::perms::none);
 
     const auto result = runCli({"scan", folder.path().string()});
 
+    fs::permissions(closed, fs::perms::owner_all);
     CHECK(result.errors == doctest::Contains("/a?[2Jb"));
     CHECK_FALSE(result.errors == doctest::Contains("\033"));
 }
