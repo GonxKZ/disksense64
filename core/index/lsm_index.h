@@ -15,11 +15,12 @@ public:
     using FileIndex::FileIndex;
 
     IndexError flush();
-    void remove(VolumeId volumeId, FileId fileId);
+    std::vector<FileEntry> all() const;
 
+    // Each call goes through all the files of the index
+    void remove(VolumeId volumeId, FileId fileId);
     std::optional<FileEntry> get(VolumeId volumeId, FileId fileId) const;
     std::vector<FileEntry> getBySize(uint64_t size) const;
-    std::vector<FileEntry> all() const;
 
 private:
     std::vector<FileEntry> read(const FileQuery& query) const;

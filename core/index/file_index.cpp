@@ -21,6 +21,8 @@ static constexpr size_t kChangesPerGroup = 5000;
 static constexpr size_t kFilesPerRead = 256;
 
 static constexpr int64_t kVersion = 1;
+// The paths are the only index. Another one by size would find the largest files at once, but the first scan would take
+// twice as long and write four times as much to the disk.
 static constexpr const char* kSchema = R"(
 CREATE TABLE scans (
     id INTEGER PRIMARY KEY,
@@ -47,7 +49,6 @@ CREATE TABLE files (
     algorithm INTEGER NOT NULL,       -- of the two hashes: 1 is BLAKE3
     scan INTEGER REFERENCES scans(id) -- the last one that had begun when this was saved
 );
-CREATE INDEX files_by_size ON files(size);
 PRAGMA user_version = 1;
 )";
 
@@ -217,45 +218,34 @@ static void acceptsName(sqlite3_context* context, int /*count*/, sqlite3_value**
 }
 
 // A FileQuery in SQL. Nothing that the caller gave is part of its text: those are its parameters.
-//
-// SQLite does not know how many files meet a condition. With an index for each one, it can choose to jump all over the
-// table for most of the files. A + in front of a column rules out its index: then it goes through the folder, or
-// through the whole table, just once.
 class FileSearch {
 public:
     explicit FileSearch(const FileQuery& query)
         : m_filter(query.name, query.extensions) {
-        std::string inFolder;
         if (!query.folder.empty()) {
             const PathRange inside(folderPath(query.folder));
-            inFolder = " AND path >= " + parameter(inside.first) + " AND path < " + parameter(inside.end);
+            m_conditions = " AND path >= " + parameter(inside.first) + " AND path < " + parameter(inside.end);
         }
-        if (query.minSize && query.minSize == query.maxSize) {
-            m_conditions += " AND size = " + parameter(toLimit(*query.minSize));
-        } else {
-            limit("+size >= ", query.minSize);
-            limit("+size <= ", query.maxSize);
-        }
+        const std::string inFolder = m_conditions;
+        limit("size >= ", query.minSize);
+        limit("size <= ", query.maxSize);
         limit("modified >= ", query.modifiedFrom);
         limit("modified <= ", query.modifiedTo);
         if (!m_filter.isEmpty())
             m_conditions += " AND accepts_name(path, " + parameter(&m_filter) + ")";
-        const bool isWholeFolder = m_conditions.empty() && !query.repeatedSize;
-        m_conditions = inFolder + m_conditions;
 
         m_search = m_conditions;
         if (query.repeatedSize) {
             m_search +=
-                " AND +size IN (SELECT size FROM files WHERE TRUE" + inFolder + " GROUP BY size HAVING count(*) > 1)";
+                " AND size IN (SELECT size FROM files WHERE TRUE" + inFolder + " GROUP BY size HAVING count(*) > 1)";
         }
-        m_search += isWholeFolder ? " ORDER BY " : " ORDER BY +";
-        const char* direction = query.descending ? " DESC" : "";
+        const std::string direction = query.descending ? " DESC" : "";
         if (query.order == FileOrder::Size)
-            m_search += std::string("size") + direction + ", path";
+            m_search += " ORDER BY size" + direction + ", path";
         else if (query.order == FileOrder::Modified)
-            m_search += std::string("modified") + direction + ", path";
+            m_search += " ORDER BY modified" + direction + ", path";
         else
-            m_search += std::string("path") + direction;
+            m_search += " ORDER BY path" + direction;
         if (query.limit)
             m_search += " LIMIT " + std::to_string(toLimit(*query.limit));
     }

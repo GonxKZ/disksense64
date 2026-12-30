@@ -80,7 +80,8 @@ Database::Database(const std::filesystem::path& file, Missing missing)
 
 Database::Database(const char* name, int flags) {
     sqlite3* connection = nullptr;
-    const int result = sqlite3_open_v2(name, &connection, flags, nullptr);
+    // NOMUTEX: the index already lets in one thread at a time, and SQLite would check it again in each call
+    const int result = sqlite3_open_v2(name, &connection, flags | SQLITE_OPEN_NOMUTEX, nullptr);
     m_connection.reset(connection); // Also when it fails: it holds the reason
     check(result, connection);
     check(sqlite3_busy_timeout(connection, kMillisecondsToWait), connection);

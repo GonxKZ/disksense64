@@ -23,7 +23,7 @@ template <class Work> static void measure(const char* name, size_t expected, con
     const std::clock_t processor = std::clock();
     const size_t found = work();
     const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
-    std::printf("%-44s %9.3f s  %9.3f s of processor  %8zu files\n", name, time.count(),
+    std::printf("%-46s %9.3f s  %9.3f s of processor  %8zu files\n", name, time.count(),
                 static_cast<double>(std::clock() - processor) / CLOCKS_PER_SEC, found);
     if (found != expected) {
         std::printf("    it should have found %zu\n", expected);
@@ -109,6 +109,7 @@ int main(int argc, char** argv) {
         return count(index, {.folder = where, .order = FileOrder::Size, .descending = true, .limit = 100});
     };
     measure("The 100 largest", 100, [&] { return largest(""); });
+    measure("The 100 largest of the folder with all of them", 100, [&] { return largest("/home"); });
     measure("The 100 largest of one folder", 100, [&] { return largest(last); });
     measure("Search a name that only one file has", 1,
             [&] { return count(index, {.name = '_' + std::to_string(files - 1) + '.', .order = FileOrder::Size}); });

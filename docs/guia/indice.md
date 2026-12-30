@@ -20,7 +20,7 @@ Es una base de datos de [SQLite](https://www.sqlite.org/), así que se puede abr
 
 ### Cuánto ocupa
 
-Unos 230 MB por cada millón de archivos, con rutas de 50 letras. Con rutas más largas ocupa más, porque cada una está dos veces: en la lista y en el orden que permite encontrarla. Cuando se quitan entradas el archivo no encoge, pero ese sitio se aprovecha para las siguientes.
+Unos 210 MB por cada millón de archivos, con rutas de 50 letras. Con rutas más largas ocupa más, porque cada una está dos veces: en la lista y en el orden que permite encontrarla. Cuando se quitan entradas el archivo no encoge, pero ese sitio se aprovecha para las siguientes.
 
 ### Cómo borrarlo
 
