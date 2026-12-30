@@ -1,0 +1,1 @@
+disksense_add_test(test_cli_program SOURCES test_console.cpp LIBRARIES cli_program doctest_main)

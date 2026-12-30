@@ -27,7 +27,8 @@ void Console::progress(const std::string& line) {
     if (quiet || !m_attended)
         return;
     clearProgress();
-    m_err << line << std::flush;
+    // The scanner writes its warnings by itself. With the cursor back at the start, they cover this line
+    m_err << line << '\r' << std::flush;
     m_progressLength = line.size();
 }
 
@@ -50,7 +51,7 @@ void Console::checkOutput() {
 
 void Console::clearProgress() {
     if (m_progressLength > 0)
-        m_err << '\r' << std::string(m_progressLength, ' ') << '\r' << std::flush;
+        m_err << std::string(m_progressLength, ' ') << '\r' << std::flush;
     m_progressLength = 0;
 }
 
