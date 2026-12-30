@@ -453,6 +453,21 @@ TEST_CASE("it can be stopped between two files, and what is done can be undone")
     CHECK(snapshot(home.files()) == before);
 }
 
+TEST_CASE("the journal has the whole path of each file, also of what was skipped") {
+    const Home home;
+    writeFile(home.files() / "a.txt", "a");
+    const fs::path before = fs::current_path();
+    fs::current_path(home.files());
+    const Report report = actions::trash({itemAt("a.txt"), {{"missing.txt", {}}, {}}}, forReal());
+    fs::current_path(before);
+
+    const Record record = recordOf(report.id);
+    REQUIRE(record.files.size() == 2);
+    CHECK(record.files[0].path == home.files() / "a.txt");
+    CHECK(record.files[1].path == home.files() / "missing.txt");
+    CHECK(record.files[1].state == FileState::left);
+}
+
 TEST_CASE("undoing twice does nothing the second time") {
     const Home home;
     writeFile(home.files() / "a.txt", "a");

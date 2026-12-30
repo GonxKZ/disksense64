@@ -345,7 +345,10 @@ void Journal::end(std::size_t file, const Ending& ending) {
 }
 
 void Journal::leave(std::size_t file, const fs::path& path) {
-    m_waiting += Line("left").add_number("file", file).add_path("from", path).text();
+    // A relative path says nothing to whoever reads it later from another folder
+    std::error_code error;
+    const fs::path whole = fs::absolute(path, error).lexically_normal();
+    m_waiting += Line("left").add_number("file", file).add_path("from", error ? path : whole).text();
 }
 
 void Journal::finish() { m_waiting += kEnd; }
