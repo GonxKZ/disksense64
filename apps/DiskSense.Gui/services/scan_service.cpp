@@ -1,0 +1,163 @@
+#include "services/scan_service.h"
+
+#include <atomic>
+#include <utility>
+
+#include <QDir>
+
+#include "libs/utils/utils.h"
+#include "services/preferences.h"
+
+// A scan while it is in progress. The window and the thread that scans share it
+struct ScanService::Run {
+    explicit Run(const ScanRequest& r)
+        : request(r) {}
+
+    const ScanRequest request;
+    Scanner scanner;
+    std::atomic<bool> cancelled = false;
+    std::atomic<quint64> files = 0;
+    std::atomic<quint64> bytes = 0;
+    QString error; // The thread that scans writes it before it ends, and the window reads it after
+};
+
+static std::string systemPath(const QString& path) { return QDir::toNativeSeparators(path).toStdString(); }
+
+static ScanOptions withFilters(ScanOptions options, const ScanFilters& filters) {
+    options.excludePaths.clear();
+    // The scanner compares how the paths begin. Without the separator at the end, leaving out /data/old would leave
+    // out /data/older too
+    for (const QString& folder : filters.excludedFolders)
+        options.excludePaths.push_back(systemPath(folder.endsWith('/') ? folder : folder + '/'));
+    options.includeExtensions.clear();
+    for (const QString& type : filters.fileTypes)
+        options.includeExtensions.push_back(type.toStdString());
+    options.minFileSize = filters.minFileSize;
+    options.maxFileSize = filters.maxFileSize;
+    return options;
+}
+
+ScanService::ScanService(const std::filesystem::path& dataFolder, const Preferences& preferences, QObject* parent)
+    : QObject(parent)
+    , m_preferences(preferences)
+    , m_index(dataFolder.string())
+    , m_lastResult(m_index) {
+    m_worker.setMaxThreadCount(1);
+    m_clock.setInterval(100);
+    connect(&m_clock, &QTimer::timeout, this, [this] {
+        // The scanner forgets the order to stop when it arrives just before it begins, so it is repeated
+        if (m_run->cancelled)
+            m_run->scanner.cancel();
+        emit progressed(m_run->files, m_run->bytes);
+    });
+}
+
+ScanService::~ScanService() {
+    if (m_run)
+        m_run->cancelled = true;
+    do {
+        if (m_run)
+            m_run->scanner.cancel();
+    } while (!m_worker.waitForDone(20));
+}
+
+bool ScanService::start(const ScanRequest& request) {
+    if (m_state == State::Scanning || m_next)
+        return false;
+    if (m_state == State::Cancelling) {
+        m_next = request;
+        return true;
+    }
+    begin(request);
+    emit stateChanged(m_state);
+    emit started(m_run->request);
+    return true;
+}
+
+void ScanService::cancel() {
+    m_next.reset();
+    if (m_state != State::Scanning)
+        return;
+    m_state = State::Cancelling;
+    m_run->cancelled = true;
+    m_run->scanner.cancel();
+    emit stateChanged(m_state);
+}
+
+void ScanService::record(const std::vector<ScanEvent>& changes) {
+    m_worker.start([this, changes] {
+        for (const ScanEvent& change : changes) {
+            if (change.type == ScanEventType::FileRemoved)
+                m_index.removePath(change.fileEntry.fullPath);
+            else
+                m_index.put(change.fileEntry);
+        }
+        m_index.flush();
+        QMetaObject::invokeMethod(&m_lastResult, &LastResult::changed, Qt::QueuedConnection);
+    });
+}
+
+void ScanService::begin(const ScanRequest& request) {
+    ScanRequest filtered = request;
+    // Without redundant parts, because the paths in the index begin with this one
+    filtered.folder = QDir(request.folder).absolutePath();
+    filtered.options = withFilters(request.options, m_preferences.scanFilters());
+
+    m_state = State::Scanning;
+    m_run = std::make_shared<Run>(filtered);
+    m_clock.start();
+    m_worker.start([this, run = m_run] {
+        work(*run);
+        QMetaObject::invokeMethod(this, [this, run] { end(*run); }, Qt::QueuedConnection);
+    });
+}
+
+void ScanService::work(Run& run) {
+    const std::string folder = systemPath(run.request.folder);
+    // The scanner says nothing of a folder that it cannot open, and it would look like an empty one
+    std::error_code problem;
+    const std::filesystem::directory_iterator entries(folder, problem);
+    if (problem) {
+        run.error = QString::fromLocal8Bit(problem.message());
+        return;
+    }
+    run.scanner.scanVolume(folder, run.request.options, [this, &run](const ScanEvent& event) {
+        if (run.cancelled) {
+            run.scanner.cancel();
+            return;
+        }
+        m_index.put(event.fileEntry);
+        ++run.files;
+        run.bytes += event.fileEntry.sizeLogical;
+    });
+    m_index.flush();
+}
+
+void ScanService::end(const Run& run) {
+    using Outcome = ScanSummary::Outcome;
+    ScanSummary summary;
+    summary.folder = run.request.folder;
+    summary.requester = run.request.requester;
+    summary.outcome = run.cancelled ? Outcome::Cancelled : run.error.isEmpty() ? Outcome::Finished : Outcome::Failed;
+    summary.files = run.files;
+    summary.bytes = run.bytes;
+    summary.ended = QDateTime::currentDateTime();
+    summary.error = run.error;
+
+    m_clock.stop();
+    m_run.reset();
+    m_state = State::Idle;
+    // The one that waits begins before anybody hears that this one has ended, and could ask for a third one
+    std::shared_ptr<Run> next;
+    if (const auto waiting = std::exchange(m_next, std::nullopt)) {
+        begin(*waiting);
+        next = m_run;
+    }
+
+    m_lastResult.m_summary = summary;
+    emit m_lastResult.changed();
+    emit stateChanged(m_state);
+    emit finished(summary);
+    if (next)
+        emit started(next->request);
+}

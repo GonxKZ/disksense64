@@ -3,10 +3,13 @@
 #include <doctest/doctest.h>
 
 #include <QApplication>
+#include <QLocale>
 
 int main(int argc, char** argv) {
     QApplication application(argc, argv);
     QApplication::setApplicationName("DiskSense64");
     QApplication::setOrganizationName("DiskSense");
+    // The numbers as the program writes them in English, whatever the language of this computer is
+    QLocale::setDefault(QLocale("en"));
     return doctest::Context(argc, argv).run();
 }

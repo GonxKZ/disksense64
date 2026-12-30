@@ -5,6 +5,7 @@ include(folder.cmake)
 # folder, with its recipe: there is no list of them to edit.
 add_library(disksense_window INTERFACE)
 set(DISKSENSE_WINDOW disksense_window)
+add_subdirectory(services)
 add_subdirectory(theme)
 add_subdirectory(window)
 disksense_add_subfolders(tabs)
